@@ -1,0 +1,962 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="TaskMate.Desktop.Views.MainWindow"
+        x:Name="Root"
+        x:CompileBindings="False"
+        Title="TaskMate Desktop"
+        Width="1220" Height="670" WindowState="Normal" WindowStartupLocation="CenterScreen"
+        MinWidth="980" MinHeight="600"
+        RequestedThemeVariant="{Binding CurrentThemeVariant}"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <Grid>
+        <Grid IsVisible="{Binding IsSignedOut}" ColumnDefinitions="*,520,*" RowDefinitions="*,Auto,*">
+            <Border Grid.Column="1" Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                    CornerRadius="14" Padding="34">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="18">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="TASKMATE" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
+                            <TextBlock Text="Work terms, made clear." FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="A campus task marketplace for the CMU community. Review the work and terms before you decide." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="9" Padding="12">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Service connection" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding ApiStatus}" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding DatabaseStatus, StringFormat='Database: {0}'}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                            </StackPanel>
+                        </Border>
+
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsSignInMode}">
+                            <Button Content="Sign in" Classes="tab-selected" />
+                            <Button Content="Create account" Command="{Binding ShowRegistrationCommand}" Classes="tab" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsRegisterMode}">
+                            <Button Content="Sign in" Command="{Binding ShowSignInCommand}" Classes="tab" />
+                            <Button Content="Create account" Classes="tab-selected" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="12" IsVisible="{Binding IsSignInMode}">
+                            <TextBlock Text="Welcome back" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBox PlaceholderText="Email address" Text="{Binding LoginEmail}" />
+                            <TextBox PlaceholderText="Password" PasswordChar="●" Text="{Binding LoginPassword}" />
+                            <Button Content="Sign in" Command="{Binding SignInCommand}" Classes="primary" />
+                            <Button Content="Verify email with a 6-digit code" Command="{Binding ShowVerificationCommand}" Classes="link" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="11" IsVisible="{Binding IsRegisterMode}">
+                            <TextBlock Text="Create your account" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBox PlaceholderText="Full name" Text="{Binding RegistrationName}" />
+                            <TextBox PlaceholderText="Email address" Text="{Binding RegistrationEmail}" />
+                            <ComboBox ItemsSource="{Binding AccountOptions}" SelectedItem="{Binding SelectedAccountOption}" PlaceholderText="Choose account type">
+                                <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <StackPanel Spacing="10" IsVisible="{Binding IsStudentRegistration}">
+                                <TextBox PlaceholderText="Student ID (if available)" Text="{Binding RegistrationIdNumber}" />
+                                <TextBox PlaceholderText="College or program (if available)" Text="{Binding RegistrationAffiliation}" />
+                                <TextBlock Text="Students can begin with a personal email when institutional email is optional. Applying requires verification." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <StackPanel Spacing="10" IsVisible="{Binding IsFacultyRegistration}">
+                                <TextBox PlaceholderText="Employee ID" Text="{Binding RegistrationIdNumber}" />
+                                <TextBox PlaceholderText="Department or unit" Text="{Binding RegistrationAffiliation}" />
+                            </StackPanel>
+                            <StackPanel Spacing="10" IsVisible="{Binding IsOrganizationRegistration}">
+                                <TextBox PlaceholderText="Office or organization" Text="{Binding RegistrationOrganization}" />
+                                <TextBox PlaceholderText="Representative position" Text="{Binding RegistrationPosition}" />
+                                <TextBox PlaceholderText="Brief supporting description" Text="{Binding RegistrationSupportingInfo}" AcceptsReturn="True" Height="75" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <TextBox PlaceholderText="Password (12+ characters, upper and lower case, number, symbol)" PasswordChar="●" Text="{Binding RegistrationPassword}" />
+                            <TextBox PlaceholderText="Confirm password" PasswordChar="●" Text="{Binding RegistrationPasswordConfirmation}" />
+                            <Button Content="Create account and send code" Command="{Binding RegisterCommand}" Classes="primary" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="11" IsVisible="{Binding IsVerifyMode}">
+                            <TextBlock Text="Verify your email" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Enter the 6-digit code sent to your email. Codes expire and can only be tried a limited number of times." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBox PlaceholderText="Email address" Text="{Binding VerificationEmail}" />
+                            <TextBox PlaceholderText="6-digit code" Text="{Binding VerificationCode}" MaxLength="6" />
+                            <Button Content="Verify email" Command="{Binding VerifyEmailCommand}" Classes="primary" />
+                            <Button Content="Back to sign in" Command="{Binding ShowSignInCommand}" Classes="link" />
+                        </StackPanel>
+
+                        <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="TaskMate records agreement and payment status only. Money moves directly between users." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+
+        <Grid IsVisible="{Binding IsSignedIn}" ColumnDefinitions="248,*" RowDefinitions="76,*">
+            <Border Grid.Column="0" Grid.RowSpan="2" Background="{DynamicResource SidebarBrush}">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Top" Margin="22,24,20,18" Spacing="5">
+                        <TextBlock Text="TASKMATE" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextOnSidebarMutedBrush}" />
+                        <TextBlock Text="CMU community" FontSize="19" FontWeight="SemiBold" Foreground="White" IsVisible="{Binding IsAdmin, Converter={x:Static BoolConverters.Not}}" />
+                        <TextBlock Text="Admin workspace" FontSize="19" FontWeight="SemiBold" Foreground="White" IsVisible="{Binding IsAdmin}" />
+                    </StackPanel>
+                    <Border DockPanel.Dock="Bottom" Margin="14" Padding="12" Background="{DynamicResource SidebarPanelBrush}" BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="1" CornerRadius="12">
+                        <Grid ColumnDefinitions="38,*" ColumnSpacing="10" RowDefinitions="Auto,Auto">
+                            <Border Width="36" Height="36" CornerRadius="18" Background="{DynamicResource SidebarAvatarBrush}" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding CurrentUserInitials}" FontSize="13" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{Binding CurrentUser.Name}" Foreground="White" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding CurrentUser.VerificationStatus}" Foreground="{DynamicResource TextOnSidebarMutedBrush}" FontSize="12" />
+                            </StackPanel>
+                    <Button Grid.Row="1" Grid.ColumnSpan="2" Content="Sign out" Command="{Binding SignOutCommand}" Classes="sidebar-quiet" Margin="0,10,0,0" />
+                        </Grid>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="12,0,12,8" Spacing="4">
+                            <TextBlock Text="WORKSPACE" Foreground="{DynamicResource TextOnSidebarMutedBrush}" FontSize="10" FontWeight="Bold" Margin="10,2,0,6" />
+                            <Button Command="{Binding ShowBrowseCommand}" Classes="sidebar-link" Classes.active="{Binding IsBrowsePage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE721;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Browse tasks" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowPostTaskCommand}" Classes="sidebar-link" Classes.active="{Binding IsPostTaskPage}" IsVisible="{Binding CanPost}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE710;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Post a task" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowMyTasksCommand}" Classes="sidebar-link" Classes.active="{Binding IsMyTasksPage}" IsVisible="{Binding CanPost}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE8D2;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My posted tasks" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowApplicationsCommand}" Classes="sidebar-link" Classes.active="{Binding IsApplicationsPage}" IsVisible="{Binding CanApply}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE73E;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My applications" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowAgreementsCommand}" Classes="sidebar-link" Classes.active="{Binding IsAgreementsPage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE8C7;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Agreements &amp; payments" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowScheduleCommand}" Classes="sidebar-link" Classes.active="{Binding IsSchedulePage}" IsVisible="{Binding CanApply}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE787;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My class schedule" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowVerificationPageCommand}" Classes="sidebar-link" Classes.active="{Binding IsVerificationPage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE8D7;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Account verification" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowRatingsCommand}" Classes="sidebar-link" Classes.active="{Binding IsRatingsPage}" IsVisible="{Binding CanReviewRatings}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE734;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Ratings &amp; feedback" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowReportsCommand}" Classes="sidebar-link" Classes.active="{Binding IsReportsPage}" IsVisible="{Binding CanReport}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE7BA;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My reports" Classes="nav-label"/></Grid></Button>
+                            <StackPanel IsVisible="{Binding IsAdmin}" Spacing="4" Margin="0,12,0,0">
+                                <TextBlock Text="ADMINISTRATION" Foreground="{DynamicResource TextOnSidebarMutedBrush}" FontSize="10" FontWeight="Bold" Margin="10,0,0,6" />
+                                <Button Command="{Binding ShowAdminCommand}" Classes="sidebar-link" Classes.active="{Binding IsAdminPage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE7C1;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Review queue" Classes="nav-label"/></Grid></Button>
+                                <Button Command="{Binding ShowAdminReportsCommand}" Classes="sidebar-link" Classes.active="{Binding IsAdminReportsPage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE7BA;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Reports for review" Classes="nav-label"/></Grid></Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Grid.Row="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="28,12">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Task marketplace" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsAdmin, Converter={x:Static BoolConverters.Not}}" />
+                        <TextBlock Text="Administrator workspace" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding IsAdmin}" />
+                        <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                    <Grid Grid.Column="1" VerticalAlignment="Center" ToolTip.Tip="Private messages">
+                        <Button Command="{Binding ShowMessagesCommand}" Classes="icon-button" IsVisible="{Binding CanMessage}"><TextBlock Text="&#xE8BD;" Classes="toolbar-icon"/></Button>
+                        <Border Classes="count-badge" IsVisible="{Binding HasUnreadConversations}"><TextBlock Text="{Binding UnreadConversationCount}" Classes="badge-text"/></Border>
+                    </Grid>
+                    <Grid Grid.Column="2" VerticalAlignment="Center" ToolTip.Tip="Notifications">
+                        <Button Command="{Binding ShowNotificationsCommand}" Classes="icon-button"><TextBlock Text="&#xE7F4;" Classes="toolbar-icon"/></Button>
+                        <Border Classes="count-badge" IsVisible="{Binding HasUnreadNotifications}"><TextBlock Text="{Binding UnreadNotificationCount}" Classes="badge-text"/></Border>
+                    </Grid>
+                    <Button Grid.Column="3" Command="{Binding ToggleThemeCommand}" Classes="icon-button" ToolTip.Tip="{Binding ThemeToggleLabel}" VerticalAlignment="Center"><TextBlock Text="{Binding ThemeIconGlyph}" Classes="toolbar-icon"/></Button>
+                    <Border Grid.Column="4" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="18" Padding="12,8" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource SuccessBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding ApiStatus}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </Border>
+                    <Button Grid.Column="5" Command="{Binding RefreshCommand}" Classes="icon-button" ToolTip.Tip="Refresh this page" VerticalAlignment="Center"><TextBlock Text="&#xE72C;" Classes="toolbar-icon"/></Button>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Column="1" Grid.Row="1" Margin="28,24" RowDefinitions="Auto,*" RowSpacing="10">
+                <StackPanel Grid.Row="0" Spacing="4">
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Browse and review offer, poster, schedule, decision -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsBrowsePage}" ColumnDefinitions="330,*" ColumnSpacing="18">
+                    <Border Grid.Column="0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
+                        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                            <TextBox PlaceholderText="Search tasks" Text="{Binding SearchText}" />
+                            <Button Grid.Row="1" Content="Search" Command="{Binding SearchCommand}" Classes="secondary" />
+                            <ListBox Grid.Row="2" ItemsSource="{Binding BrowseTasks}" SelectedItem="{Binding SelectedTask}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding CategoryLabel}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                                <TextBlock Text="{Binding WorkModeLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding PayTimingLabel}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="14" IsVisible="{Binding SelectedTaskDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding SelectedTaskDetail.Task.Title}" FontSize="27" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding SelectedTaskDetail.Task.CategoryLabel}" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8">
+                                <Border Background="{DynamicResource AccentSubtleBrush}" CornerRadius="8" Padding="12"><StackPanel><TextBlock Text="1. The offer" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Work and payment terms" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border>
+                                <Border Grid.Column="1" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="8" Padding="12"><StackPanel><TextBlock Text="2. The poster" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Account and review status" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border>
+                                <Border Grid.Column="2" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="8" Padding="12"><StackPanel><TextBlock Text="3. My classes" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Compare saved hours" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border>
+                                <Border Grid.Column="3" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="8" Padding="12"><StackPanel><TextBlock Text="4. My decision" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Apply only if ready" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border>
+                            </Grid>
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnSpacing="20" RowSpacing="12">
+                                    <TextBlock Text="The offer" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Grid.Column="1" Text="The poster" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <StackPanel Grid.Row="1" Spacing="7">
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.WorkTypeLabel, StringFormat='Work type: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.Budget, StringFormat='Budget: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.PayTimingLabel, StringFormat='Payment timing: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.PayTimingNote}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.RequiredActivities, StringFormat='Required activities: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="7">
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.PosterName}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.PosterAccountType}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Task.PosterVerificationStatus, StringFormat='Verification status: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.PosterMemberSince, StringFormat='Member since {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.PosterRatingSummary.Count, StringFormat='Visible ratings: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.PosterRatingSummary.Average, StringFormat='Average score: {0} / 5'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="Ratings and verification help inform your decision. They do not guarantee safety or trustworthiness." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                    <Border Grid.Row="2" Grid.ColumnSpan="2" Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="8" Padding="14">
+                                        <StackPanel Spacing="5">
+                                            <TextBlock Text="Schedule" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding SelectedTaskDetail.ScheduleSummary}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding SelectedTaskDetail.ScheduleNote}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                            <TextBlock Text="{Binding ScheduleFitMessage}" TextWrapping="Wrap" Foreground="{DynamicResource SuccessBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding SelectedTaskDetail.WorkplaceName, StringFormat='Workplace: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                            <TextBlock Text="{Binding SelectedTaskDetail.WorkplaceAddress}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Spacing="8" IsVisible="{Binding CanApply}">
+                                        <TextBlock Text="Before applying" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBox PlaceholderText="Message to the poster" Text="{Binding ApplicationMessage}" AcceptsReturn="True" Height="80" TextWrapping="Wrap" />
+                                        <TextBox PlaceholderText="Optional proposed amount" Text="{Binding ProposedAmountText}" />
+                                        <CheckBox Content="I reviewed the poster’s verification status" IsChecked="{Binding CheckedVerificationBadge}" />
+                                        <CheckBox Content="I reviewed the poster’s rating summary" IsChecked="{Binding CheckedRatingSummary}" />
+                                        <Button Content="Submit application" Command="{Binding ApplyCommand}" Classes="primary" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="Applying is available to verified students only." Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding CanApply, Converter={x:Static BoolConverters.Not}}" />
+                                    <Button Grid.Row="4" Grid.ColumnSpan="2" Content="Report this task" Command="{Binding StartTaskReportCommand}" Classes="secondary" IsVisible="{Binding CanReport}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" IsVisible="{Binding SelectedTaskDetail, Converter={x:Static ObjectConverters.IsNull}}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="380" Spacing="10" Margin="24">
+                            <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center"><TextBlock Text="&#xE721;" Classes="toolbar-icon" FontSize="22"/></Border>
+                            <TextBlock Text="Choose a task to get started" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+                            <TextBlock Text="Select a listing to review its work, schedule, payment terms, and poster details before you decide." Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Post task form -->
+                <ScrollViewer Grid.Row="1" IsVisible="{Binding IsPostTaskPage}" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="14" MaxWidth="900">
+                        <TextBlock Text="New and resubmitted tasks stay pending until an administrator reviews them." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Describe the work" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBox PlaceholderText="Task title" Text="{Binding TaskTitle}" />
+                                <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryOption}" PlaceholderText="Category"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <ComboBox ItemsSource="{Binding WorkTypes}" SelectedItem="{Binding SelectedWorkTypeOption}" PlaceholderText="Work type"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <TextBox PlaceholderText="Description" Text="{Binding TaskDescription}" AcceptsReturn="True" Height="110" TextWrapping="Wrap" />
+                                <TextBox PlaceholderText="Required activities" Text="{Binding TaskRequiredActivities}" AcceptsReturn="True" Height="70" TextWrapping="Wrap" />
+                                <TextBox PlaceholderText="Deliverables" Text="{Binding TaskDeliverables}" AcceptsReturn="True" Height="70" TextWrapping="Wrap" />
+                                <TextBox PlaceholderText="Skills or experience needed" Text="{Binding TaskSkills}" />
+                                <TextBox PlaceholderText="Estimated hours (optional)" Text="{Binding TaskDurationText}" />
+                                <TextBox PlaceholderText="Complexity (for example, simple, moderate, complex)" Text="{Binding TaskComplexity}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Pay and schedule" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <TextBox PlaceholderText="Budget amount" Text="{Binding TaskBudgetText}" />
+                                    <CheckBox Grid.Column="1" Content="Budget to be discussed" IsChecked="{Binding TaskBudgetDiscussed}" VerticalAlignment="Center" />
+                                </Grid>
+                                <ComboBox ItemsSource="{Binding PayTimings}" SelectedItem="{Binding SelectedPayTimingOption}" PlaceholderText="Payment timing"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <TextBox PlaceholderText="Payment timing details" Text="{Binding TaskPayTimingNote}" />
+                                <ComboBox ItemsSource="{Binding WorkModes}" SelectedItem="{Binding SelectedWorkModeOption}" PlaceholderText="Work mode"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <TextBox PlaceholderText="Workplace name" Text="{Binding TaskWorkplaceName}" />
+                                    <TextBox Grid.Column="1" PlaceholderText="Workplace address" Text="{Binding TaskWorkplaceAddress}" />
+                                </Grid>
+                                <TextBox PlaceholderText="Deadline (YYYY-MM-DD)" Text="{Binding TaskDeadlineText}" />
+                                <TextBox PlaceholderText="Work days using configured keys, separated by commas (for example: mon,wed)" Text="{Binding TaskScheduleDays}" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <TextBox PlaceholderText="Start time (HH:mm)" Text="{Binding TaskScheduleStart}" />
+                                    <TextBox Grid.Column="1" PlaceholderText="End time (HH:mm)" Text="{Binding TaskScheduleEnd}" />
+                                </Grid>
+                                <TextBox PlaceholderText="Schedule notes" Text="{Binding TaskScheduleNote}" />
+                                <CheckBox Content="Hours are flexible / self-paced" IsChecked="{Binding TaskScheduleFlexible}" />
+                                <CheckBox Content="Schedule to be discussed" IsChecked="{Binding TaskScheduleDiscussed}" />
+                                <CheckBox Content="Work hours may change" IsChecked="{Binding TaskCanHoursChange}" />
+                                <Button Content="{Binding TaskSubmitButtonText}" Command="{Binding CreateTaskCommand}" Classes="primary" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Poster task management and applications -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsMyTasksPage}" ColumnDefinitions="320,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <StackPanel Spacing="9">
+                            <TextBlock Text="My tasks" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <ListBox ItemsSource="{Binding MyTasks}" SelectedItem="{Binding SelectedOwnTask}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16">
+                        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                            <TextBlock Text="Applications" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <StackPanel Grid.Row="1" Spacing="3">
+                                <TextBlock Text="{Binding SelectedOwnTaskDetail.Task.Status, StringFormat='Task status: {0}'}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                                <TextBlock Text="{Binding SelectedOwnTaskDetail.ReviewNote, StringFormat='Administrator note: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="Editing a task sends it back to the administrator review queue." FontSize="11" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding CanEditSelectedTask}" />
+                            </StackPanel>
+                            <ListBox Grid.Row="2" ItemsSource="{Binding TaskApplications}" SelectedItem="{Binding SelectedApplication}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="11" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="5"><TextBlock Text="{Binding ApplicantName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+                                <Button Content="Accept and start agreement" Command="{Binding AcceptApplicationCommand}" Classes="primary" />
+                                <Button Content="Decline" Command="{Binding DeclineApplicationCommand}" Classes="secondary" />
+                                <Button Content="Report applicant" Command="{Binding StartApplicantReportCommand}" Classes="secondary" IsVisible="{Binding CanReport}" />
+                                <Button Content="Edit / resubmit task" Command="{Binding EditSelectedTaskCommand}" Classes="secondary" IsVisible="{Binding CanEditSelectedTask}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Student applications -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsApplicationsPage}" ColumnDefinitions="330,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <ListBox ItemsSource="{Binding MyApplications}" SelectedItem="{Binding SelectedApplication}">
+                            <ListBox.ItemTemplate><DataTemplate><Border Padding="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="20">
+                        <Grid>
+                            <StackPanel Spacing="10" IsVisible="{Binding SelectedApplication, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="Application details" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding SelectedApplication.TaskTitle}" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding SelectedApplication.Status}" Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBlock Text="{Binding SelectedApplication.Message}" TextWrapping="Wrap" />
+                                <TextBlock Text="Applications cannot be withdrawn after an agreement begins." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                <Button Content="Withdraw application" Command="{Binding WithdrawApplicationCommand}" Classes="secondary" />
+                            </StackPanel>
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="340" Spacing="10" IsVisible="{Binding SelectedApplication, Converter={x:Static ObjectConverters.IsNull}}">
+                                <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center"><TextBlock Text="&#xE73E;" Classes="toolbar-icon" FontSize="22"/></Border>
+                                <TextBlock Text="Select an application" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+                                <TextBlock Text="Choose one from the list to review its status and details." Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- Agreements, immutable terms, payment status -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsAgreementsPage}" ColumnDefinitions="320,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <ListBox ItemsSource="{Binding MyAgreements}" SelectedItem="{Binding SelectedAgreement}">
+                            <ListBox.ItemTemplate><DataTemplate><Border Padding="10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                        </ListBox>
+                    </Border>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12" IsVisible="{Binding SelectedAgreement, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                <StackPanel Spacing="7">
+                                    <TextBlock Text="{Binding SelectedAgreement.TaskTitle}" FontSize="20" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding SelectedAgreement.PosterName, StringFormat='Poster: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding SelectedAgreement.StudentName, StringFormat='Student: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding SelectedAgreement.Status, StringFormat='Agreement status: {0}'}" FontWeight="SemiBold" />
+                                    <TextBlock Text="Payment moves directly between participants. TaskMate records status only and does not handle funds." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <Button Content="Report this agreement" Command="{Binding StartAgreementReportCommand}" Classes="secondary" IsVisible="{Binding CanReport}" />
+                                    <ItemsControl ItemsSource="{Binding SelectedAgreement.Versions}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="8" Padding="12" Margin="0,7"><StackPanel Spacing="5"><TextBlock Text="{Binding VersionNumber, StringFormat='Version {0}'}" FontWeight="SemiBold"/><TextBlock Text="{Binding FinalAmount, StringFormat='Amount: {0}'}"/><TextBlock Text="{Binding Deliverables, StringFormat='Deliverables: {0}'}" TextWrapping="Wrap"/><TextBlock Text="{Binding Terms, StringFormat='Terms: {0}'}" TextWrapping="Wrap"/><TextBlock Text="{Binding PaymentArrangement, StringFormat='Payment: {0}'}" TextWrapping="Wrap"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Confirm current terms" Command="{Binding ConfirmAgreementCommand}" Classes="primary" />
+                                        <Button Content="Mark work delivered" Command="{Binding MarkDeliveredCommand}" Classes="secondary" />
+                                        <Button Content="Record completion" Command="{Binding RecordCompletionCommand}" Classes="secondary" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                <StackPanel Spacing="9">
+                                    <TextBlock Text="Propose updated terms" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBox PlaceholderText="Agreed amount" Text="{Binding VersionFinalAmount}" />
+                                    <TextBox PlaceholderText="Deliverables" Text="{Binding VersionDeliverables}" AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+                                    <TextBox PlaceholderText="Terms" Text="{Binding VersionTerms}" AcceptsReturn="True" Height="75" TextWrapping="Wrap" />
+                                    <TextBox PlaceholderText="Due date (YYYY-MM-DD)" Text="{Binding VersionDueDate}" />
+                                    <TextBox PlaceholderText="Payment arrangement" Text="{Binding VersionPaymentArrangement}" />
+                                    <Button Content="Propose a new version" Command="{Binding ProposeAgreementCommand}" Classes="secondary" />
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                <StackPanel Spacing="9">
+                                    <TextBlock Text="Record direct payment status" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBox PlaceholderText="Amount" Text="{Binding PaymentAmount}" />
+                                    <TextBox PlaceholderText="Paid on (YYYY-MM-DD)" Text="{Binding PaymentDate}" />
+                                    <ComboBox ItemsSource="{Binding PaymentMethods}" SelectedItem="{Binding SelectedPaymentMethodOption}" PlaceholderText="Payment method"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                    <TextBox PlaceholderText="Optional note" Text="{Binding PaymentNote}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Button Content="Poster: record paid" Command="{Binding MarkPaidCommand}" Classes="secondary" />
+                                        <Button Content="Student: confirm received" Command="{Binding ConfirmPaymentCommand}" Classes="primary" />
+                                        <Button Content="Student: not received" Command="{Binding ReportPaymentNotReceivedCommand}" Classes="secondary" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding SelectedAgreement.PaymentEvents}">
+                                        <ItemsControl.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3"><TextBlock Text="{Binding Event}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Amount}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding PaidOn}" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                <StackPanel Spacing="8">
+                                    <TextBlock Text="Cancel a negotiating agreement" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="Cancelling a negotiating agreement reopens the approved task. Other pending applications remain active." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBox PlaceholderText="Reason" Text="{Binding AgreementCancellationReason}" AcceptsReturn="True" Height="65" TextWrapping="Wrap" />
+                                    <Button Content="Cancel negotiating agreement" Command="{Binding CancelAgreementCommand}" Classes="secondary" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" IsVisible="{Binding SelectedAgreement, Converter={x:Static ObjectConverters.IsNull}}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360" Spacing="10" Margin="24">
+                            <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center"><TextBlock Text="&#xE8A5;" Classes="toolbar-icon" FontSize="22"/></Border>
+                            <TextBlock Text="Your agreements will appear here" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+                            <TextBlock Text="Select an agreement from the list to review its current terms and payment status." Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Private schedule -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsSchedulePage}" ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Your class schedule is private to your account." FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Only this account can read it. TaskMate uses it to help you compare fixed task hours before applying." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <ComboBox ItemsSource="{Binding DaysOfWeek}" SelectedItem="{Binding SelectedScheduleDayOption}" PlaceholderText="Day"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10"><TextBox PlaceholderText="Start (HH:mm)" Text="{Binding ScheduleStart}"/><TextBox Grid.Column="1" PlaceholderText="End (HH:mm)" Text="{Binding ScheduleEnd}"/></Grid>
+                            <TextBox PlaceholderText="Class or block label (optional)" Text="{Binding ScheduleLabel}" />
+                            <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Add class block" Command="{Binding AddClassBlockCommand}" Classes="secondary"/><Button Content="Remove selected" Command="{Binding RemoveSelectedClassBlockCommand}" Classes="secondary"/></StackPanel>
+                            <ListBox ItemsSource="{Binding ClassSchedule}" SelectedItem="{Binding SelectedClassBlock}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding Day}"/><TextBlock Text="{Binding StartTime}"/><TextBlock Text="–"/><TextBlock Text="{Binding EndTime}"/><TextBlock Text="{Binding Label}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <Button Content="Save private schedule" Command="{Binding SaveClassScheduleCommand}" Classes="primary" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="10" Padding="20">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Before you agree" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Compare class times with fixed work days and hours. Flexible or undecided hours need a clear conversation with the poster before you accept." TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBlock Text="Schedule fit is an aid to review and does not guarantee the task will work for you." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Private account verification details -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsVerificationPage}" ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                        <StackPanel Spacing="12">
+                            <TextBlock Text="Your private verification details" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Only you and administrators can view these identity fields. TaskMate does not ask you to upload ID documents or face photos." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding PrivateDetails.VerificationStatus, StringFormat='Account status: {0}'}" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}" />
+                            <StackPanel IsVisible="{Binding IsStudentAccount}" Spacing="10">
+                                <TextBox PlaceholderText="Student ID" Text="{Binding PrivateIdNumber}" />
+                                <TextBox PlaceholderText="College or program" Text="{Binding PrivateAffiliation}" />
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding IsFacultyAccount}" Spacing="10">
+                                <TextBox PlaceholderText="Employee ID" Text="{Binding PrivateIdNumber}" />
+                                <TextBox PlaceholderText="Department or unit" Text="{Binding PrivateAffiliation}" />
+                            </StackPanel>
+                            <StackPanel IsVisible="{Binding IsOrganizationAccount}" Spacing="10">
+                                <TextBox PlaceholderText="Organization name" Text="{Binding PrivateOrganizationName}" />
+                                <TextBox PlaceholderText="Representative position" Text="{Binding PrivatePosition}" />
+                                <TextBox PlaceholderText="Supporting description" Text="{Binding PrivateSupportingInfo}" AcceptsReturn="True" Height="80" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Content="Save verification details" Command="{Binding SavePrivateDetailsCommand}" Classes="primary" />
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="10" Padding="20">
+                        <StackPanel Spacing="11" IsVisible="{Binding IsStudentAccount}">
+                            <TextBlock Text="Verify your CMU student email" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="Use a 6-digit code sent to your @cmu.edu.ph address. When automatic verification is enabled, your saved Student ID and college or program are also required." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="{Binding PrivateDetails.InstitutionalEmail, StringFormat='Saved institutional email: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource SuccessBrush}" />
+                            <TextBox PlaceholderText="Institutional email address" Text="{Binding InstitutionalEmail}" />
+                            <Button Content="Send verification code" Command="{Binding SendInstitutionalCodeCommand}" Classes="secondary" />
+                            <TextBox PlaceholderText="6-digit code" Text="{Binding VerificationCode}" MaxLength="6" />
+                            <Button Content="Verify institutional email" Command="{Binding VerifyInstitutionalEmailCommand}" Classes="primary" />
+                            <TextBlock Text="Pending accounts are reviewed manually when required by the configured verification rules." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- Private participant messaging -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsMessagesPage}" ColumnDefinitions="330,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <StackPanel Spacing="8">
+                            <TextBlock Text="Your conversations" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <ListBox ItemsSource="{Binding Conversations}" SelectedItem="{Binding SelectedConversation}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding OtherParticipantName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding IsClosed, StringFormat='Closed: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16">
+                        <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="9">
+                            <StackPanel Spacing="3" IsVisible="{Binding SelectedConversation, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="{Binding SelectedConversation.TaskTitle}" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding SelectedConversation.OtherParticipantName}" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding ConversationMessages}" SelectedItem="{Binding SelectedConversationMessage}" IsVisible="{Binding SelectedConversation, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="10" Margin="0,4" Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7"><StackPanel Spacing="4"><TextBlock Text="{Binding SenderName}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/><TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBox Grid.Row="2" PlaceholderText="Write a private message" Text="{Binding MessageDraft}" AcceptsReturn="True" Height="75" TextWrapping="Wrap" IsEnabled="{Binding SelectedConversation.IsClosed, Converter={x:Static BoolConverters.Not}}" IsVisible="{Binding SelectedConversation, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" IsVisible="{Binding SelectedConversation, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Button Content="Send message" Command="{Binding SendMessageCommand}" Classes="primary" />
+                                <Button Content="Close conversation" Command="{Binding CloseConversationCommand}" Classes="secondary" IsVisible="{Binding SelectedConversation.IsClosed, Converter={x:Static BoolConverters.Not}}" />
+                                <Button Content="Reopen conversation" Command="{Binding ReopenConversationCommand}" Classes="secondary" IsVisible="{Binding SelectedConversation.IsClosed}" />
+                                <Button Content="Report selected message" Command="{Binding StartMessageReportCommand}" CommandParameter="{Binding SelectedConversationMessage}" Classes="secondary" IsVisible="{Binding CanReport}" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.RowSpan="3" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="350" Spacing="10" IsVisible="{Binding SelectedConversation, Converter={x:Static ObjectConverters.IsNull}}">
+                                <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource AccentSubtleBrush}" HorizontalAlignment="Center"><TextBlock Text="&#xE8BD;" Classes="toolbar-icon" FontSize="22"/></Border>
+                                <TextBlock Text="Choose a conversation" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+                                <TextBlock Text="Private messages stay between the two people involved in an application." Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- In-app alerts with fixed copy and local targets -->
+                <Border Grid.Row="1" IsVisible="{Binding IsNotificationsPage}" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="Your notifications" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding UnreadConversationCount, StringFormat='Unread conversations: {0}'}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Mark all read" Command="{Binding MarkAllNotificationsReadCommand}" Classes="secondary" />
+                        </Grid>
+                        <ListBox Grid.Row="1" ItemsSource="{Binding NotificationItems}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Button Command="{Binding $parent[Window].DataContext.OpenNotificationCommand}" CommandParameter="{Binding}" HorizontalContentAlignment="Stretch" Background="Transparent" Padding="10">
+                                        <StackPanel Spacing="4">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding CreatedAt}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+
+                <!-- Private reports, statements, and authorized evidence -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsReportsPage}" ColumnDefinitions="360,*" ColumnSpacing="16">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="10">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="14">
+                            <StackPanel Spacing="9">
+                                <TextBlock Text="Submit a report" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding ReportContext}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                                <ComboBox ItemsSource="{Binding ReportTypes}" SelectedItem="{Binding SelectedReportTypeOption}" PlaceholderText="Report type"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <TextBox PlaceholderText="Describe what happened" Text="{Binding ReportDescription}" AcceptsReturn="True" Height="90" TextWrapping="Wrap" />
+                                <Button Content="Submit report" Command="{Binding CreateReportCommand}" Classes="primary" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="Your reports" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <ListBox ItemsSource="{Binding MyReports}" SelectedItem="{Binding SelectedReport}">
+                                    <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Type}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Status, StringFormat='Status: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="10" IsVisible="{Binding ReportDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16">
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="{Binding ReportDetails.Report.TaskTitle}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.Type}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.Status, StringFormat='Status: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.ReportedUserName, StringFormat='Other participant: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Description}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding ReportDetails.Outcome, StringFormat='Outcome: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.ResolutionMessage}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="Statements" FontWeight="SemiBold" Margin="0,6,0,0" />
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.Statements}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7" Padding="9" Margin="0,3"><StackPanel Spacing="4"><TextBlock Text="{Binding UserName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Body}" TextWrapping="Wrap"/><TextBlock Text="{Binding CreatedAt}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.MessageSnapshots}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource WarningSurfaceBrush}" CornerRadius="7" Padding="9" Margin="0,3"><StackPanel Spacing="4"><TextBlock Text="{Binding SenderDisplayName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Body}" TextWrapping="Wrap"/><TextBlock Text="Reported message" FontSize="11" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding IsReportedMessage}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <TextBlock Text="Private evidence" FontWeight="SemiBold" Margin="0,6,0,0" />
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.Evidence}"><ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding OriginalName}" Command="{Binding $parent[Window].DataContext.DownloadReportEvidenceCommand}" CommandParameter="{Binding}" HorizontalContentAlignment="Left" Classes="link"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <Button Content="Upload evidence" Command="{Binding UploadReportEvidenceCommand}" Classes="secondary" />
+                                    <TextBox PlaceholderText="Add a statement" Text="{Binding ReportStatementDraft}" AcceptsReturn="True" Height="65" TextWrapping="Wrap" />
+                                    <Button Content="Add statement" Command="{Binding SubmitReportStatementCommand}" Classes="primary" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Administrator report queue and decisions -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsAdminReportsPage}" ColumnDefinitions="360,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                        <StackPanel Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                                <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource AccentSubtleBrush}"><TextBlock Text="&#xE7BA;" Classes="toolbar-icon"/></Border>
+                                <StackPanel Spacing="1"><TextBlock Text="Open reports" FontSize="17" FontWeight="SemiBold"/><TextBlock Text="Reports needing an administrator decision" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel>
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding AdminReports}" SelectedItem="{Binding SelectedAdminReport}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Type}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Priority, StringFormat='Priority: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="10" IsVisible="{Binding ReportDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="16">
+                                <StackPanel Spacing="7">
+                                    <TextBlock Text="{Binding ReportDetails.Report.TaskTitle}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.Type}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.Priority, StringFormat='Priority: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.ReporterName, StringFormat='Reporter: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Report.ReportedUserName, StringFormat='Reported participant: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                    <TextBlock Text="{Binding ReportDetails.Description}" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.MessageSnapshots}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource WarningSurfaceBrush}" CornerRadius="7" Padding="9" Margin="0,3"><StackPanel Spacing="4"><TextBlock Text="{Binding SenderDisplayName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Body}" TextWrapping="Wrap"/><TextBlock Text="Reported message" FontSize="11" Foreground="{DynamicResource WarningTextBrush}" IsVisible="{Binding IsReportedMessage}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.Statements}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7" Padding="9" Margin="0,3"><StackPanel Spacing="4"><TextBlock Text="{Binding UserName}" FontWeight="SemiBold"/><TextBlock Text="{Binding Body}" TextWrapping="Wrap"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <ItemsControl ItemsSource="{Binding ReportDetails.Evidence}"><ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding OriginalName}" Command="{Binding $parent[Window].DataContext.DownloadReportEvidenceCommand}" CommandParameter="{Binding}" HorizontalContentAlignment="Left" Classes="link"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                    <TextBox PlaceholderText="Administrator note" Text="{Binding ReportAdminNote}" AcceptsReturn="True" Height="65" TextWrapping="Wrap" />
+                                    <TextBox PlaceholderText="Message to report participants" Text="{Binding ReportResolutionMessage}" AcceptsReturn="True" Height="65" TextWrapping="Wrap" />
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8"><ComboBox ItemsSource="{Binding ReportDecisions}" SelectedItem="{Binding SelectedReportDecisionOption}" PlaceholderText="Decision"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox><ComboBox Grid.Column="1" ItemsSource="{Binding ReportOutcomes}" SelectedItem="{Binding SelectedReportOutcomeOption}" PlaceholderText="Outcome"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox></Grid>
+                                    <Button Content="Save report decision" Command="{Binding DecideSelectedReportCommand}" Classes="primary" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- Two-sided rating workflow and administrator moderation -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsRatingsPage}" RowDefinitions="Auto,*" RowSpacing="10">
+                    <TextBlock Text="Ratings share experience after a task is complete. They inform future choices and do not guarantee safety or trustworthiness." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                    <Grid Grid.Row="1" IsVisible="{Binding CanRate}" ColumnDefinitions="320,*" ColumnSpacing="16">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="Agreements to rate" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <ListBox ItemsSource="{Binding PendingRatings}" SelectedItem="{Binding SelectedPendingRating}">
+                                    <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding TaskTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding RateeName}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding DaysLeft, StringFormat='Days left: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                                </ListBox>
+                            </StackPanel>
+                        </Border>
+                        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="12" IsVisible="{Binding SelectedPendingRating, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                    <StackPanel Spacing="9">
+                                        <TextBlock Text="{Binding SelectedPendingRating.TaskTitle}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedPendingRating.RateeName, StringFormat='Rate: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="Rate each category from 1 to 5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <ItemsControl ItemsSource="{Binding RatingScoreInputs}">
+                                            <ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="*,110" Margin="0,4"><TextBlock Text="{Binding Label}" VerticalAlignment="Center"/><NumericUpDown Grid.Column="1" Minimum="1" Maximum="5" Increment="1" Value="{Binding Score}"/></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBox PlaceholderText="Overall experience score (1–5)" Text="{Binding RatingOverall}" />
+                                        <TextBox PlaceholderText="Optional comment" Text="{Binding RatingComment}" AcceptsReturn="True" Height="80" TextWrapping="Wrap" />
+                                        <TextBlock Text="Your submission is final. With the configured visibility rule, the other person sees ratings after both have rated or the window closes." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <Button Content="Submit rating" Command="{Binding SubmitRatingCommand}" Classes="primary" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                                    <StackPanel Spacing="7">
+                                        <TextBlock Text="Ratings visible for this agreement" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <ItemsControl ItemsSource="{Binding AgreementRatings}">
+                                            <ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7" Padding="10" Margin="0,4"><StackPanel Spacing="4"><TextBlock Text="{Binding RaterName}" FontWeight="SemiBold"/><TextBlock Text="{Binding OverallExperience, StringFormat='Overall score: {0} / 5'}"/><TextBlock Text="{Binding Comment}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                    <Grid Grid.Row="1" IsVisible="{Binding IsAdmin}" ColumnDefinitions="360,*" ColumnSpacing="16">
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="12">
+                            <ListBox ItemsSource="{Binding AdminRatings}" SelectedItem="{Binding SelectedAdminRating}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel Spacing="4"><TextBlock Text="{Binding RaterName}" FontWeight="SemiBold"/><TextBlock Text="{Binding OverallExperience, StringFormat='Overall score: {0} / 5'}" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding IsHidden, StringFormat='Hidden: {0}'}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                        <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
+                            <StackPanel Spacing="9">
+                                <TextBlock Text="Rating moderation" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminRating.Comment}" TextWrapping="Wrap" />
+                                <TextBox PlaceholderText="Reason required when hiding a rating" Text="{Binding RatingModerationReason}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Hide rating" Command="{Binding HideSelectedRatingCommand}" Classes="secondary"/><Button Content="Restore rating" Command="{Binding RestoreSelectedRatingCommand}" Classes="primary"/></StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- Administrator task and account review -->
+                <Grid Grid.Row="1" IsVisible="{Binding IsAdminPage}" ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18">
+                        <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+                            <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
+                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSubtleBrush}"><TextBlock Text="&#xE7C1;" Classes="toolbar-icon"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="Tasks awaiting review" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Every new or resubmitted task needs a decision." FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel>
+                                <Border Grid.Column="2" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="12" Padding="9,5" VerticalAlignment="Center"><TextBlock Text="{Binding AdminTasks.Count, StringFormat='Pending: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold"/></Border>
+                            </Grid>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding AdminTasks}" SelectedItem="{Binding SelectedAdminTask}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel><TextBlock Text="{Binding Title}" FontWeight="SemiBold"/><StackPanel Orientation="Horizontal" Spacing="5"><TextBlock Text="Posted by" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding PosterName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding Category}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <ScrollViewer Grid.Row="2" MaxHeight="240" VerticalScrollBarVisibility="Auto" IsVisible="{Binding SelectedAdminTaskDetail, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.Title}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.Description}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.WorkTypeLabel, StringFormat='Work type: {0}'}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.Budget, StringFormat='Budget: {0}'}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.PayTimingNote, StringFormat='Payment note: {0}'}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.RequiredActivities, StringFormat='Activities: {0}'}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.ScheduleSummary, StringFormat='Schedule: {0}'}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceName, StringFormat='Workplace: {0}'}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceAddress}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ScrollViewer>
+                            <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding SelectedAdminTaskDetail, Converter={x:Static ObjectConverters.IsNull}}">
+                                <TextBlock Text="Select a task to review its terms." Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="3" Spacing="8" IsVisible="{Binding SelectedAdminTask, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBox PlaceholderText="Reason required for rejection or changes" Text="{Binding ReviewNote}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8"><Button Content="Approve" Command="{Binding ReviewApproveCommand}" Classes="primary"/><Button Content="Request changes" Command="{Binding ReviewRequestChangesCommand}" Classes="secondary"/><Button Content="Reject" Command="{Binding ReviewRejectCommand}" Classes="secondary"/></StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="14" Padding="18">
+                        <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="8">
+                            <Grid ColumnDefinitions="36,*,Auto" ColumnSpacing="10">
+                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSubtleBrush}"><TextBlock Text="&#xE8D7;" Classes="toolbar-icon"/></Border>
+                                <StackPanel Grid.Column="1" Spacing="2"><TextBlock Text="Accounts awaiting verification" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="Review private details before recording a decision." FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel>
+                                <Border Grid.Column="2" Background="{DynamicResource AccentSubtleBrush}" CornerRadius="12" Padding="9,5" VerticalAlignment="Center"><TextBlock Text="{Binding AdminUsers.Count, StringFormat='Pending: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold"/></Border>
+                            </Grid>
+                            <ListBox Grid.Row="1" ItemsSource="{Binding AdminUsers}" SelectedItem="{Binding SelectedAdminUser}">
+                                <ListBox.ItemTemplate><DataTemplate><Border Padding="9" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="{Binding AccountType}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/><TextBlock Text="{Binding VerificationStatus}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></StackPanel></Border></DataTemplate></ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Grid.Row="2" Spacing="4" IsVisible="{Binding SelectedAdminUserDetails, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.IdNumber, StringFormat='Student ID: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.EmployeeId, StringFormat='Employee ID: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.InstitutionalEmail, StringFormat='Institutional email: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.Affiliation, StringFormat='College or program: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.DepartmentUnit, StringFormat='Department or unit: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.OrganizationName}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.Position}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding SelectedAdminUserDetails.SupportingInfo}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <TextBlock Grid.Row="2" Text="Select an account to review its verification details." Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding SelectedAdminUserDetails, Converter={x:Static ObjectConverters.IsNull}}" />
+                            <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" IsVisible="{Binding SelectedAdminUserDetails, Converter={x:Static ObjectConverters.IsNotNull}}"><Button Content="Verify" Command="{Binding VerifyUserCommand}" Classes="primary"/><Button Content="Request changes" Command="{Binding RequestUserChangesCommand}" Classes="secondary"/><Button Content="Reject" Command="{Binding RejectUserCommand}" Classes="secondary"/></StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+
+    <Window.Styles>
+        <Style Selector="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.nav-icon">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnSidebarMutedBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.nav-label">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnSidebarBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.toolbar-icon">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.badge-text">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.count-badge">
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,2,1,0" />
+            <Setter Property="MinWidth" Value="17" />
+            <Setter Property="Height" Value="17" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="3,0" />
+            <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentSelectionBrush}" />
+            <Setter Property="SelectionForegroundBrush" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="11,8" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBox:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="TextBox:focus">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="TextBox:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Background" Value="{DynamicResource DisabledBrush}" />
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="MinHeight" Value="40" />
+        </Style>
+        <Style Selector="ComboBox:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="ComboBox:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="PlaceholderForeground" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Background" Value="{DynamicResource DisabledBrush}" />
+        </Style>
+        <Style Selector="ComboBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="ComboBoxItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="ComboBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="ListBox">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="CheckBox, RadioButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="NumericUpDown">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+            <Setter Property="Padding" Value="14,9" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.primary:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentHoverBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.primary:disabled">
+            <Setter Property="Background" Value="{DynamicResource DisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.secondary:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.secondary:disabled">
+            <Setter Property="Background" Value="{DynamicResource DisabledBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Button.tab, Button.tab-selected">
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="CornerRadius" Value="7" />
+        </Style>
+        <Style Selector="Button.tab">
+            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+        <Style Selector="Button.tab-selected">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.sidebar-link, Button.sidebar-quiet">
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextOnSidebarBrush}" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.sidebar-link:pointerover">
+            <Setter Property="Background" Value="#204D3E" />
+        </Style>
+        <Style Selector="Button.sidebar-link.active">
+            <Setter Property="Background" Value="{DynamicResource SidebarActiveBrush}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.icon-button">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.icon-button:pointerover">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+        </Style>
+        <Style Selector="Button.icon-button:pointerover TextBlock.toolbar-icon">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.sidebar-quiet">
+            <Setter Property="BorderBrush" Value="{DynamicResource SidebarBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </Window.Styles>
+</Window>
+

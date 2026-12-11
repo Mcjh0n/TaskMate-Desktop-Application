@@ -1,0 +1,74 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TaskMate.Desktop.App"
+             xmlns:local="using:TaskMate.Desktop"
+             RequestedThemeVariant="Light">
+    <Application.DataTemplates>
+        <local:ViewLocator />
+    </Application.DataTemplates>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F7F5" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#F7FAF8" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#173F33" />
+                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#557267" />
+                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#12372D" />
+                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#2B6049" />
+                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#28684D" />
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#19362B" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4F6359" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#65776D" />
+                    <SolidColorBrush x:Key="TextOnSidebarBrush" Color="#E2EEE7" />
+                    <SolidColorBrush x:Key="TextOnSidebarMutedBrush" Color="#B5CDC1" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#227652" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#195F43" />
+                    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#EAF3EE" />
+                    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#B8D7C5" />
+                    <SolidColorBrush x:Key="BorderBrush" Color="#DCE5DF" />
+                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#B7C7BD" />
+                    <SolidColorBrush x:Key="DisabledBrush" Color="#E5EBE7" />
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#28684D" />
+                    <SolidColorBrush x:Key="DangerBrush" Color="#A33333" />
+                    <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#F8F3E8" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#8B6940" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#121A16" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#1D2822" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#222F28" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#102B23" />
+                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#40564A" />
+                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#0C241D" />
+                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#1D6244" />
+                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#205A42" />
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#EAF1EC" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C0CEC5" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#9BACA1" />
+                    <SolidColorBrush x:Key="TextOnSidebarBrush" Color="#E2EEE7" />
+                    <SolidColorBrush x:Key="TextOnSidebarMutedBrush" Color="#B5CDC1" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#69C99A" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#81D8AA" />
+                    <SolidColorBrush x:Key="AccentForegroundBrush" Color="#102B23" />
+                    <SolidColorBrush x:Key="AccentSubtleBrush" Color="#263A30" />
+                    <SolidColorBrush x:Key="AccentSelectionBrush" Color="#3C5C49" />
+                    <SolidColorBrush x:Key="BorderBrush" Color="#35453B" />
+                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#52665A" />
+                    <SolidColorBrush x:Key="DisabledBrush" Color="#2A352E" />
+                    <SolidColorBrush x:Key="SuccessBrush" Color="#79D09F" />
+                    <SolidColorBrush x:Key="DangerBrush" Color="#F09191" />
+                    <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#372F22" />
+                    <SolidColorBrush x:Key="WarningTextBrush" Color="#E5BD7E" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+</Application>

@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: taskmate-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: taskmate
+      POSTGRES_USER: taskmate
+      POSTGRES_PASSWORD: ${TASKMATE_POSTGRES_PASSWORD:?Set TASKMATE_POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - taskmate-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskmate -d taskmate"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  taskmate-postgres-data:
+
+
