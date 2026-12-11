@@ -17,9 +17,9 @@
                         <StackPanel Spacing="6">
                             <TextBlock Text="TASKMATE" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource SuccessBrush}" />
                             <TextBlock Text="Work terms, made clear." FontSize="28" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="A campus task marketplace for the CMU community. Review the work and terms before you decide." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="Find and post tasks in the CMU community." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
                         </StackPanel>
-                        <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="9" Padding="12">
+                        <Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="9" Padding="12" IsVisible="{Binding ShowConnectionStatus}">
                             <StackPanel Spacing="3">
                                 <TextBlock Text="Service connection" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                 <TextBlock Text="{Binding ApiStatus}" Foreground="{DynamicResource TextMutedBrush}" />
@@ -41,7 +41,6 @@
                             <TextBox PlaceholderText="Email address" Text="{Binding LoginEmail}" />
                             <TextBox PlaceholderText="Password" PasswordChar="●" Text="{Binding LoginPassword}" />
                             <Button Content="Sign in" Command="{Binding SignInCommand}" Classes="primary" />
-                            <Button Content="Verify email with a 6-digit code" Command="{Binding ShowVerificationCommand}" Classes="link" />
                         </StackPanel>
 
                         <StackPanel Spacing="11" IsVisible="{Binding IsRegisterMode}">
@@ -68,11 +67,12 @@
                             <TextBox PlaceholderText="Password (12+ characters, upper and lower case, number, symbol)" PasswordChar="●" Text="{Binding RegistrationPassword}" />
                             <TextBox PlaceholderText="Confirm password" PasswordChar="●" Text="{Binding RegistrationPasswordConfirmation}" />
                             <Button Content="Create account and send code" Command="{Binding RegisterCommand}" Classes="primary" />
+                            <Button Content="Already have a code?" Command="{Binding ShowVerificationCommand}" Classes="link" />
                         </StackPanel>
 
                         <StackPanel Spacing="11" IsVisible="{Binding IsVerifyMode}">
                             <TextBlock Text="Verify your email" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                            <TextBlock Text="Enter the 6-digit code sent to your email. Codes expire and can only be tried a limited number of times." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Text="Enter the 6-digit code sent to your email." TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
                             <TextBox PlaceholderText="Email address" Text="{Binding VerificationEmail}" />
                             <TextBox PlaceholderText="6-digit code" Text="{Binding VerificationCode}" MaxLength="6" />
                             <Button Content="Verify email" Command="{Binding VerifyEmailCommand}" Classes="primary" />
@@ -110,7 +110,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="12,0,12,8" Spacing="4">
                             <TextBlock Text="WORKSPACE" Foreground="{DynamicResource TextOnSidebarMutedBrush}" FontSize="10" FontWeight="Bold" Margin="10,2,0,6" />
-                            <Button Command="{Binding ShowBrowseCommand}" Classes="sidebar-link" Classes.active="{Binding IsBrowsePage}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE721;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Browse tasks" Classes="nav-label"/></Grid></Button>
+                            <Button Command="{Binding ShowBrowseCommand}" Classes="sidebar-link" Classes.active="{Binding IsBrowsePage}" IsVisible="{Binding CanBrowse}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE721;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Browse tasks" Classes="nav-label"/></Grid></Button>
                             <Button Command="{Binding ShowPostTaskCommand}" Classes="sidebar-link" Classes.active="{Binding IsPostTaskPage}" IsVisible="{Binding CanPost}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE710;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="Post a task" Classes="nav-label"/></Grid></Button>
                             <Button Command="{Binding ShowMyTasksCommand}" Classes="sidebar-link" Classes.active="{Binding IsMyTasksPage}" IsVisible="{Binding CanPost}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE8D2;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My posted tasks" Classes="nav-label"/></Grid></Button>
                             <Button Command="{Binding ShowApplicationsCommand}" Classes="sidebar-link" Classes.active="{Binding IsApplicationsPage}" IsVisible="{Binding CanApply}"><Grid ColumnDefinitions="22,*" ColumnSpacing="10"><TextBlock Text="&#xE73E;" Classes="nav-icon"/><TextBlock Grid.Column="1" Text="My applications" Classes="nav-label"/></Grid></Button>
@@ -204,9 +204,9 @@
                                         <TextBlock Text="{Binding SelectedTaskDetail.Task.WorkTypeLabel, StringFormat='Work type: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         <TextBlock Text="{Binding SelectedTaskDetail.Task.Budget, StringFormat='Budget: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         <TextBlock Text="{Binding SelectedTaskDetail.Task.PayTimingLabel, StringFormat='Payment timing: {0}'}" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        <TextBlock Text="{Binding SelectedTaskDetail.PayTimingNote}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text="{Binding SelectedTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        <TextBlock Text="{Binding SelectedTaskDetail.RequiredActivities, StringFormat='Required activities: {0}'}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.PayTimingNote}" IsVisible="{Binding SelectedTaskDetail.PayTimingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" IsVisible="{Binding SelectedTaskDetail.Deliverables, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding SelectedTaskDetail.RequiredActivities, StringFormat='Required activities: {0}'}" IsVisible="{Binding SelectedTaskDetail.RequiredActivities, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                                     </StackPanel>
                                     <StackPanel Grid.Row="1" Grid.Column="1" Spacing="7">
                                         <TextBlock Text="{Binding SelectedTaskDetail.Task.PosterName}" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -252,49 +252,83 @@
 
                 <!-- Post task form -->
                 <ScrollViewer Grid.Row="1" IsVisible="{Binding IsPostTaskPage}" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Spacing="14" MaxWidth="900">
-                        <TextBlock Text="New and resubmitted tasks stay pending until an administrator reviews them." Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" />
+                    <StackPanel Spacing="12" MaxWidth="800" Margin="0,0,0,16">
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Describe the work" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                <TextBox PlaceholderText="Task title" Text="{Binding TaskTitle}" />
-                                <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryOption}" PlaceholderText="Category"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                                <ComboBox ItemsSource="{Binding WorkTypes}" SelectedItem="{Binding SelectedWorkTypeOption}" PlaceholderText="Work type"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                                <TextBox PlaceholderText="Description" Text="{Binding TaskDescription}" AcceptsReturn="True" Height="110" TextWrapping="Wrap" />
-                                <TextBox PlaceholderText="Required activities" Text="{Binding TaskRequiredActivities}" AcceptsReturn="True" Height="70" TextWrapping="Wrap" />
-                                <TextBox PlaceholderText="Deliverables" Text="{Binding TaskDeliverables}" AcceptsReturn="True" Height="70" TextWrapping="Wrap" />
-                                <TextBox PlaceholderText="Skills or experience needed" Text="{Binding TaskSkills}" />
-                                <TextBox PlaceholderText="Estimated hours (optional)" Text="{Binding TaskDurationText}" />
-                                <TextBox PlaceholderText="Complexity (for example, simple, moderate, complex)" Text="{Binding TaskComplexity}" />
+                                <TextBlock Text="The work" Classes="form-heading" />
+                                <TextBox PlaceholderText="Task title" Text="{Binding TaskTitle}" MaxLength="160" />
+                                <TextBox PlaceholderText="Describe what needs to be done and what you expect to receive."
+                                         AutomationProperties.Name="Task description" Text="{Binding TaskDescription}"
+                                         AcceptsReturn="True" MinHeight="74" TextWrapping="Wrap" MaxLength="5000" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategoryOption}" PlaceholderText="Category" AutomationProperties.Name="Category" HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding WorkTypes}" SelectedItem="{Binding SelectedWorkTypeOption}" PlaceholderText="Work type" AutomationProperties.Name="Work type" HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                </Grid>
+                                <Expander Header="Existing work details" IsVisible="{Binding HasExistingWorkDetails}">
+                                    <StackPanel Spacing="8">
+                                        <TextBox PlaceholderText="Activities" Text="{Binding TaskRequiredActivities}" TextWrapping="Wrap" AcceptsReturn="True" />
+                                        <TextBox PlaceholderText="Deliverables" Text="{Binding TaskDeliverables}" TextWrapping="Wrap" AcceptsReturn="True" />
+                                        <TextBox PlaceholderText="Skills needed" Text="{Binding TaskSkills}" />
+                                        <TextBox PlaceholderText="Estimated hours" Text="{Binding TaskDurationText}" />
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
                         </Border>
                         <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
                             <StackPanel Spacing="12">
-                                <TextBlock Text="Pay and schedule" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <TextBlock Text="Pay" Classes="form-heading" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                    <TextBox PlaceholderText="Budget amount" Text="{Binding TaskBudgetText}" />
-                                    <CheckBox Grid.Column="1" Content="Budget to be discussed" IsChecked="{Binding TaskBudgetDiscussed}" VerticalAlignment="Center" />
+                                    <TextBox PlaceholderText="Budget (₱)" Text="{Binding TaskBudgetText}" IsEnabled="{Binding HasFixedBudget}" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding PayTimings}" SelectedItem="{Binding SelectedPayTimingOption}" PlaceholderText="Payment timing" AutomationProperties.Name="Payment timing" HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                    </ComboBox>
                                 </Grid>
-                                <ComboBox ItemsSource="{Binding PayTimings}" SelectedItem="{Binding SelectedPayTimingOption}" PlaceholderText="Payment timing"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
-                                <TextBox PlaceholderText="Payment timing details" Text="{Binding TaskPayTimingNote}" />
-                                <ComboBox ItemsSource="{Binding WorkModes}" SelectedItem="{Binding SelectedWorkModeOption}" PlaceholderText="Work mode"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate></ComboBox>
+                                <CheckBox Content="Discuss the budget later" IsChecked="{Binding TaskBudgetDiscussed}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="20">
+                            <StackPanel Spacing="12">
+                                <TextBlock Text="Where and when" Classes="form-heading" />
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <ComboBox ItemsSource="{Binding WorkModes}" SelectedItem="{Binding SelectedWorkModeOption}" PlaceholderText="Work location" AutomationProperties.Name="Work location" HorizontalAlignment="Stretch">
+                                        <ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Label}" /></DataTemplate></ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <ComboBox Grid.Column="1" SelectedIndex="{Binding TaskScheduleOption}" PlaceholderText="Schedule" AutomationProperties.Name="Schedule" HorizontalAlignment="Stretch">
+                                        <ComboBoxItem Content="Fixed days and times" />
+                                        <ComboBoxItem Content="Flexible hours" />
+                                        <ComboBoxItem Content="To be discussed" />
+                                    </ComboBox>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding NeedsWorkplace}">
                                     <TextBox PlaceholderText="Workplace name" Text="{Binding TaskWorkplaceName}" />
                                     <TextBox Grid.Column="1" PlaceholderText="Workplace address" Text="{Binding TaskWorkplaceAddress}" />
                                 </Grid>
-                                <TextBox PlaceholderText="Deadline (YYYY-MM-DD)" Text="{Binding TaskDeadlineText}" />
-                                <TextBox PlaceholderText="Work days using configured keys, separated by commas (for example: mon,wed)" Text="{Binding TaskScheduleDays}" />
-                                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
-                                    <TextBox PlaceholderText="Start time (HH:mm)" Text="{Binding TaskScheduleStart}" />
-                                    <TextBox Grid.Column="1" PlaceholderText="End time (HH:mm)" Text="{Binding TaskScheduleEnd}" />
-                                </Grid>
-                                <TextBox PlaceholderText="Schedule notes" Text="{Binding TaskScheduleNote}" />
-                                <CheckBox Content="Hours are flexible / self-paced" IsChecked="{Binding TaskScheduleFlexible}" />
-                                <CheckBox Content="Schedule to be discussed" IsChecked="{Binding TaskScheduleDiscussed}" />
-                                <CheckBox Content="Work hours may change" IsChecked="{Binding TaskCanHoursChange}" />
-                                <Button Content="{Binding TaskSubmitButtonText}" Command="{Binding CreateTaskCommand}" Classes="primary" />
+                                <StackPanel IsVisible="{Binding HasFixedSchedule}" Spacing="8">
+                                    <TextBlock Text="Work days" FontWeight="SemiBold" />
+                                    <ItemsControl ItemsSource="{Binding TaskDays}">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate><DataTemplate><CheckBox Content="{Binding Label}" IsChecked="{Binding IsSelected}" Margin="0,0,14,0" /></DataTemplate></ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                        <TextBox AutomationProperties.Name="Start time" PlaceholderText="Start time (HH:mm)" Text="{Binding TaskScheduleStart}" />
+                                        <TextBox Grid.Column="1" AutomationProperties.Name="End time" PlaceholderText="End time (HH:mm)" Text="{Binding TaskScheduleEnd}" />
+                                    </Grid>
+                                    <CheckBox Content="Work hours may change" IsChecked="{Binding TaskCanHoursChange}" />
+                                </StackPanel>
+                                <TextBox PlaceholderText="Deadline (optional, YYYY-MM-DD)" Text="{Binding TaskDeadlineText}" />
                             </StackPanel>
                         </Border>
+                        <Expander Header="Optional pay and schedule notes">
+                            <StackPanel Spacing="8">
+                                <TextBox PlaceholderText="Payment notes" Text="{Binding TaskPayTimingNote}" />
+                                <TextBox PlaceholderText="Schedule notes" Text="{Binding TaskScheduleNote}" />
+                            </StackPanel>
+                        </Expander>
+                        <Button Content="{Binding TaskSubmitButtonText}" Command="{Binding CreateTaskCommand}" Classes="primary" />
                     </StackPanel>
                 </ScrollViewer>
 
@@ -652,24 +686,26 @@
                                     <StackPanel Spacing="9">
                                         <TextBlock Text="{Binding SelectedPendingRating.TaskTitle}" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                                         <TextBlock Text="{Binding SelectedPendingRating.RateeName, StringFormat='Rate: {0}'}" Foreground="{DynamicResource TextMutedBrush}" />
-                                        <TextBlock Text="Rate each category from 1 to 5" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
-                                        <ItemsControl ItemsSource="{Binding RatingScoreInputs}">
-                                            <ItemsControl.ItemTemplate><DataTemplate><Grid ColumnDefinitions="*,110" Margin="0,4"><TextBlock Text="{Binding Label}" VerticalAlignment="Center"/><NumericUpDown Grid.Column="1" Minimum="1" Maximum="5" Increment="1" Value="{Binding Score}"/></Grid></DataTemplate></ItemsControl.ItemTemplate>
+                                        <ItemsControl ItemsSource="{Binding RatingStars}" AutomationProperties.Name="Overall rating">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Button Classes="rating-star" Classes.filled="{Binding IsFilled}" Content="{Binding Glyph}"
+                                                            AutomationProperties.Name="{Binding Label}" ToolTip.Tip="{Binding Label}"
+                                                            Command="{Binding $parent[Window].DataContext.SelectRatingCommand}" CommandParameter="{Binding}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBox PlaceholderText="Overall experience score (1–5)" Text="{Binding RatingOverall}" />
-                                        <TextBox PlaceholderText="Optional comment" Text="{Binding RatingComment}" AcceptsReturn="True" Height="80" TextWrapping="Wrap" />
-                                        <TextBlock Text="Your submission is final. With the configured visibility rule, the other person sees ratings after both have rated or the window closes." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                        <TextBlock Text="{Binding RatingSelectionLabel}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                         <Button Content="Submit rating" Command="{Binding SubmitRatingCommand}" Classes="primary" />
+                                        <TextBlock Text="You can’t change a submitted rating." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
                                     </StackPanel>
                                 </Border>
-                                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18">
-                                    <StackPanel Spacing="7">
-                                        <TextBlock Text="Ratings visible for this agreement" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
-                                        <ItemsControl ItemsSource="{Binding AgreementRatings}">
-                                            <ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7" Padding="10" Margin="0,4"><StackPanel Spacing="4"><TextBlock Text="{Binding RaterName}" FontWeight="SemiBold"/><TextBlock Text="{Binding OverallExperience, StringFormat='Overall score: {0} / 5'}"/><TextBlock Text="{Binding Comment}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
-                                        </ItemsControl>
-                                    </StackPanel>
-                                </Border>
+                                <ItemsControl ItemsSource="{Binding AgreementRatings}">
+                                    <ItemsControl.ItemTemplate><DataTemplate><Border Background="{DynamicResource SurfaceSubtleBrush}" CornerRadius="7" Padding="10" Margin="0,4"><StackPanel Spacing="4"><TextBlock Text="{Binding RaterName}" FontWeight="SemiBold"/><TextBlock Text="{Binding OverallExperience, StringFormat='★ {0} / 5'}"/><TextBlock Text="{Binding Comment}" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </ScrollViewer>
                     </Grid>
@@ -708,12 +744,12 @@
                                     <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.Description}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.WorkTypeLabel, StringFormat='Work type: {0}'}" />
                                     <TextBlock Text="{Binding SelectedAdminTaskDetail.Task.Budget, StringFormat='Budget: {0}'}" />
-                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.PayTimingNote, StringFormat='Payment note: {0}'}" />
-                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.RequiredActivities, StringFormat='Activities: {0}'}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.PayTimingNote, StringFormat='Payment note: {0}'}" IsVisible="{Binding SelectedAdminTaskDetail.PayTimingNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.RequiredActivities, StringFormat='Activities: {0}'}" IsVisible="{Binding SelectedAdminTaskDetail.RequiredActivities, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.Deliverables, StringFormat='Deliverables: {0}'}" IsVisible="{Binding SelectedAdminTaskDetail.Deliverables, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
                                     <TextBlock Text="{Binding SelectedAdminTaskDetail.ScheduleSummary, StringFormat='Schedule: {0}'}" />
-                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceName, StringFormat='Workplace: {0}'}" />
-                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceAddress}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceName, StringFormat='Workplace: {0}'}" IsVisible="{Binding SelectedAdminTaskDetail.WorkplaceName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                    <TextBlock Text="{Binding SelectedAdminTaskDetail.WorkplaceAddress}" IsVisible="{Binding SelectedAdminTaskDetail.WorkplaceAddress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
                                 </StackPanel>
                             </ScrollViewer>
                             <StackPanel Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding SelectedAdminTaskDetail, Converter={x:Static ObjectConverters.IsNull}}">
@@ -952,6 +988,26 @@
         </Style>
         <Style Selector="Button.icon-button:pointerover TextBlock.toolbar-icon">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="TextBlock.form-heading">
+            <Setter Property="FontSize" Value="17" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        </Style>
+        <Style Selector="Button.rating-star">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+        </Style>
+        <Style Selector="Button.rating-star.filled, Button.rating-star:pointerover">
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
         </Style>
         <Style Selector="Button.sidebar-quiet">
             <Setter Property="BorderBrush" Value="{DynamicResource SidebarBorderBrush}" />

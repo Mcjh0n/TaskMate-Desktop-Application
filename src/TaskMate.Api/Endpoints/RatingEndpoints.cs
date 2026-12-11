@@ -112,13 +112,18 @@ public static class RatingEndpoints
             return Results.Conflict(new { message = "You have already submitted a rating for this agreement." });
 
         var direction = user.Id == agreement.PosterId ? "poster_to_student" : "student_to_poster";
-        var dimensions = settings.Value.Ratings.Dimensions.GetValueOrDefault(direction) ?? [];
         if (request.OverallExperience is < 1 or > 5)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["overallExperience"] = ["Choose an overall score from 1 to 5."] });
-        if (request.Scores is null || request.Scores.Length != dimensions.Count
-            || request.Scores.Select(item => item.Dimension).Distinct(StringComparer.Ordinal).Count() != dimensions.Count
-            || request.Scores.Any(item => !dimensions.ContainsKey(item.Dimension) || item.Score is < 1 or > 5))
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["scores"] = ["Rate every available category from 1 to 5."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["overallExperience"] = ["Choose 1 to 5 stars."] });
+        var scores = request.Scores ?? [];
+        if (scores.Length > 0)
+        {
+            var dimensions = settings.Value.Ratings.Dimensions.GetValueOrDefault(direction) ?? [];
+            if (scores.Length != dimensions.Count
+                || scores.Any(item => item is null || string.IsNullOrEmpty(item.Dimension)
+                    || !dimensions.ContainsKey(item.Dimension) || item.Score is < 1 or > 5)
+                || scores.Select(item => item.Dimension).Distinct(StringComparer.Ordinal).Count() != dimensions.Count)
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["scores"] = ["Rate every available category from 1 to 5."] });
+        }
         var commentLimit = Math.Clamp(settings.Value.Ratings.CommentMaxLength, 0, 5000);
         if (request.Comment?.Trim().Length > commentLimit)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["comment"] = [$"Keep the comment to {commentLimit} characters or fewer."] });
@@ -131,7 +136,7 @@ public static class RatingEndpoints
             OverallExperience = request.OverallExperience,
             Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim(),
             CreatedAt = DateTimeOffset.UtcNow,
-            Scores = request.Scores.Select(item => new TaskMateRatingScore
+            Scores = scores.Select(item => new TaskMateRatingScore
             {
                 Id = Guid.NewGuid(), Dimension = item.Dimension, Score = item.Score,
             }).ToList(),

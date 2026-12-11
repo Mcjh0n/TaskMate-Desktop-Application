@@ -15,13 +15,14 @@ namespace TaskMate.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    private enum ScheduleOption { Fixed, Flexible, ToBeDiscussed }
+
     private readonly TaskMateApiClient _api = new();
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _messagePolling;
     private CancellationTokenSource? _notificationPolling;
     private int _pollSeconds = 15;
     private int _busyCount;
-    private TaskMateConfigurationResponse? _configuration;
     private string[] _reportEvidenceExtensions = ["jpg", "jpeg", "png", "pdf"];
     private int _reportEvidenceMaxFiles = 5;
     private long _reportEvidenceMaxBytes = 5_242_880;
@@ -32,6 +33,7 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<TaskMateOption> WorkModes { get; } = [];
     public ObservableCollection<TaskMateOption> PayTimings { get; } = [];
     public ObservableCollection<TaskMateOption> DaysOfWeek { get; } = [];
+    public ObservableCollection<TaskDayChoice> TaskDays { get; } = [];
     public ObservableCollection<TaskMateOption> PaymentMethods { get; } = [];
     public ObservableCollection<TaskMateOption> ReportTypes { get; } = [];
     public ObservableCollection<TaskMateOption> ReportDecisions { get; } = [];
@@ -40,7 +42,7 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<ConversationMessageResponse> ConversationMessages { get; } = [];
     public ObservableCollection<NotificationResponse> NotificationItems { get; } = [];
     public ObservableCollection<PendingRatingResponse> PendingRatings { get; } = [];
-    public ObservableCollection<RatingScoreInput> RatingScoreInputs { get; } = [];
+    public IReadOnlyList<RatingStar> RatingStars { get; } = Enumerable.Range(1, 5).Select(value => new RatingStar(value)).ToArray();
     public ObservableCollection<RatingResponse> AgreementRatings { get; } = [];
     public ObservableCollection<RatingResponse> AdminRatings { get; } = [];
     public ObservableCollection<ReportSummaryResponse> MyReports { get; } = [];
@@ -54,8 +56,10 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<AdminTaskQueueItem> AdminTasks { get; } = [];
     public ObservableCollection<AdminUserQueueItem> AdminUsers { get; } = [];
 
-    [ObservableProperty] private string apiStatus = "Checking API…";
-    [ObservableProperty] private string databaseStatus = "Waiting for API";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowConnectionStatus))]
+    private string apiStatus = "Checking API…";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowConnectionStatus))]
+    private string databaseStatus = "Waiting for API";
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private string errorMessage = string.Empty;
     [ObservableProperty] private bool isBusy;
@@ -69,7 +73,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private TaskMateOption? selectedReportTypeOption;
     [ObservableProperty] private TaskMateOption? selectedReportDecisionOption;
     [ObservableProperty] private TaskMateOption? selectedReportOutcomeOption;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSignedIn)), NotifyPropertyChangedFor(nameof(IsSignedOut)), NotifyPropertyChangedFor(nameof(IsAdmin)), NotifyPropertyChangedFor(nameof(CanApply)), NotifyPropertyChangedFor(nameof(CanPost))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSignedIn)), NotifyPropertyChangedFor(nameof(IsSignedOut)), NotifyPropertyChangedFor(nameof(IsAdmin)), NotifyPropertyChangedFor(nameof(CanBrowse)), NotifyPropertyChangedFor(nameof(CanApply)), NotifyPropertyChangedFor(nameof(CanPost))]
     private CurrentUserResponse? currentUser;
     [ObservableProperty] private string accessToken = string.Empty;
     [ObservableProperty] private string activePage = "Browse";
@@ -92,10 +96,11 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string verificationCode = string.Empty;
     [ObservableProperty] private string institutionalEmail = string.Empty;
     [ObservableProperty] private string messageDraft = string.Empty;
-    [ObservableProperty] private PendingRatingResponse? selectedPendingRating;
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SubmitRatingCommand))]
+    private PendingRatingResponse? selectedPendingRating;
     [ObservableProperty] private RatingResponse? selectedAdminRating;
-    [ObservableProperty] private string ratingOverall = "5";
-    [ObservableProperty] private string ratingComment = string.Empty;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(RatingSelectionLabel)), NotifyCanExecuteChangedFor(nameof(SubmitRatingCommand))]
+    private int ratingOverall;
     [ObservableProperty] private string ratingModerationReason = string.Empty;
     [ObservableProperty] private string reportDescription = string.Empty;
     [ObservableProperty] private string reportStatementDraft = string.Empty;
@@ -138,10 +143,12 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string taskDescription = string.Empty;
     [ObservableProperty] private string taskCategory = string.Empty;
     [ObservableProperty] private string taskWorkType = string.Empty;
-    [ObservableProperty] private string taskWorkMode = string.Empty;
-    [ObservableProperty] private string taskComplexity = "moderate";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsWorkplace))]
+    private string taskWorkMode = string.Empty;
+    [ObservableProperty] private string taskComplexity = "medium";
     [ObservableProperty] private string taskBudgetText = string.Empty;
-    [ObservableProperty] private bool taskBudgetDiscussed;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFixedBudget))]
+    private bool taskBudgetDiscussed;
     [ObservableProperty] private string taskPayTiming = string.Empty;
     [ObservableProperty] private string taskPayTimingNote = string.Empty;
     [ObservableProperty] private string taskDurationText = string.Empty;
@@ -149,13 +156,13 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string taskDeliverables = string.Empty;
     [ObservableProperty] private string taskSkills = string.Empty;
     [ObservableProperty] private string taskDeadlineText = string.Empty;
-    [ObservableProperty] private string taskScheduleDays = string.Empty;
     [ObservableProperty] private string taskScheduleStart = "09:00";
     [ObservableProperty] private string taskScheduleEnd = "17:00";
     [ObservableProperty] private string taskScheduleNote = string.Empty;
-    [ObservableProperty] private bool taskScheduleFlexible;
-    [ObservableProperty] private bool taskScheduleDiscussed;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFixedSchedule))]
+    private int taskScheduleOption = -1;
     [ObservableProperty] private bool? taskCanHoursChange;
+    [ObservableProperty] private bool hasExistingWorkDetails;
     [ObservableProperty] private string taskWorkplaceName = string.Empty;
     [ObservableProperty] private string taskWorkplaceAddress = string.Empty;
     [ObservableProperty] private string scheduleDay = string.Empty;
@@ -181,6 +188,12 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool confirmPaymentReceived;
 
     public bool IsSignedIn => CurrentUser is not null;
+    public bool ShowConnectionStatus => ApiStatus != "Connected" || DatabaseStatus != "Connected";
+    public bool NeedsWorkplace => TaskWorkMode is "onsite" or "hybrid";
+    public bool HasFixedBudget => !TaskBudgetDiscussed;
+    public bool HasFixedSchedule => TaskScheduleOption == (int)ScheduleOption.Fixed;
+    public string RatingSelectionLabel => RatingOverall is >= 1 and <= 5
+        ? $"{RatingStars[RatingOverall - 1].Label} selected" : "Choose a rating";
     public bool IsSignedOut => CurrentUser is null;
     public bool IsAdmin => CurrentUser?.IsAdministrator == true;
     public ThemeVariant CurrentThemeVariant => IsDarkMode ? ThemeVariant.Dark : ThemeVariant.Light;
@@ -198,6 +211,7 @@ public partial class MainViewModel : ViewModelBase
     }
     public bool HasUnreadNotifications => UnreadNotificationCount > 0;
     public bool HasUnreadConversations => UnreadConversationCount > 0;
+    public bool CanBrowse => CurrentUser?.CanBrowse == true;
     public bool CanApply => CurrentUser?.CanApply == true;
     public bool CanPost => CurrentUser?.CanPost == true;
     public bool CanMessage => CurrentUser?.IsAdministrator != true
@@ -248,13 +262,13 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var configuration = await _api.GetConfigurationAsync(_lifetime.Token);
-            _configuration = configuration;
             Replace(AccountOptions, configuration.UserTypes);
             Replace(Categories, configuration.Categories);
             Replace(WorkTypes, configuration.WorkTypes);
             Replace(WorkModes, configuration.WorkModes);
             Replace(PayTimings, configuration.PayTimings);
             Replace(DaysOfWeek, configuration.DaysOfWeek);
+            Replace(TaskDays, configuration.DaysOfWeek.Select(option => new TaskDayChoice(option)));
             Replace(PaymentMethods, configuration.PaymentMethods);
             Replace(ReportTypes, configuration.ReportTypes);
             Replace(ReportDecisions, configuration.ReportDecisions);
@@ -264,10 +278,6 @@ public partial class MainViewModel : ViewModelBase
             _reportEvidenceMaxBytes = configuration.ReportEvidenceMaxBytes;
             _pollSeconds = Math.Clamp(configuration.NotificationsPollSeconds, 5, 120);
             SelectedAccountOption = AccountOptions.FirstOrDefault();
-            SelectedCategoryOption = Categories.FirstOrDefault();
-            SelectedWorkTypeOption = WorkTypes.FirstOrDefault();
-            SelectedWorkModeOption = WorkModes.FirstOrDefault();
-            SelectedPayTimingOption = PayTimings.FirstOrDefault();
             SelectedScheduleDayOption = DaysOfWeek.FirstOrDefault();
             SelectedPaymentMethodOption = PaymentMethods.FirstOrDefault();
             SelectedReportTypeOption = ReportTypes.FirstOrDefault();
@@ -310,7 +320,13 @@ public partial class MainViewModel : ViewModelBase
     private void ShowRegistration() { AuthMode = "Register"; ClearMessages(); }
 
     [RelayCommand]
-    private void ShowVerification() { AuthMode = "Verify"; VerificationEmail = LoginEmail; ClearMessages(); }
+    private void ShowVerification()
+    {
+        VerificationEmail = string.IsNullOrWhiteSpace(RegistrationEmail) ? LoginEmail.Trim() : RegistrationEmail.Trim();
+        VerificationCode = string.Empty;
+        AuthMode = "Verify";
+        ClearMessages();
+    }
 
     [RelayCommand]
     private async Task SignInAsync()
@@ -323,7 +339,7 @@ public partial class MainViewModel : ViewModelBase
             CurrentUser = token.User;
             LoginPassword = string.Empty;
             StatusMessage = $"Welcome, {token.User.Name}.";
-            await LoadPageAsync(token.User.IsAdministrator ? "Admin" : "Browse");
+            await LoadPageAsync(GetLandingPage());
             if (token.User.AccountType == "Student") await LoadMyScheduleAsync();
         });
     }
@@ -412,6 +428,8 @@ public partial class MainViewModel : ViewModelBase
         StopNotificationPolling();
         AccessToken = string.Empty;
         CurrentUser = null;
+        LoginEmail = LoginPassword = string.Empty;
+        ResetTaskForm();
         BrowseTasks.Clear();
         MyTasks.Clear();
         MyApplications.Clear();
@@ -421,6 +439,7 @@ public partial class MainViewModel : ViewModelBase
         ConversationMessages.Clear();
         NotificationItems.Clear();
         PendingRatings.Clear();
+        SelectedPendingRating = null;
         AgreementRatings.Clear();
         AdminRatings.Clear();
         MyReports.Clear();
@@ -668,20 +687,14 @@ public partial class MainViewModel : ViewModelBase
         await RunAsync(async () =>
         {
             var request = BuildTaskWriteRequest();
+            var wasEditing = EditingTaskId is not null;
             if (EditingTaskId is Guid taskId)
-            {
                 await _api.UpdateTaskAsync(taskId, request, _lifetime.Token);
-                EditingTaskId = null;
-                StatusMessage = "Your changes were submitted for administrator review.";
-            }
             else
-            {
                 await _api.CreateTaskAsync(request, _lifetime.Token);
-                StatusMessage = "Your task was submitted for administrator review.";
-                TaskTitle = string.Empty;
-                TaskDescription = string.Empty;
-            }
-            await LoadMyTasksAsync();
+            ResetTaskForm();
+            await LoadPageAsync("MyTasks");
+            StatusMessage = wasEditing ? "Changes submitted for review." : "Task submitted for review.";
         });
     }
 
@@ -924,27 +937,35 @@ public partial class MainViewModel : ViewModelBase
             await LoadPageAsync("Agreements");
             SelectedAgreement = MyAgreements.FirstOrDefault(item => item.Id == agreementId) ?? SelectedAgreement;
         }
-        else if (notification.TaskId is Guid taskId)
+        else if (notification.TaskId is Guid taskId && CanPost && notification.LocalTarget == $"/tasks/{taskId}")
+        {
+            await LoadPageAsync("MyTasks");
+            SelectedOwnTask = MyTasks.FirstOrDefault(item => item.Id == taskId);
+        }
+        else if (notification.TaskId is Guid browseTaskId && CanBrowse)
         {
             await LoadPageAsync("Browse");
-            SelectedTask = BrowseTasks.FirstOrDefault(item => item.Id == taskId) ?? SelectedTask;
+            SelectedTask = BrowseTasks.FirstOrDefault(item => item.Id == browseTaskId) ?? SelectedTask;
         }
     }
 
     [RelayCommand]
+    private void SelectRating(RatingStar? star)
+    {
+        if (star is not null) RatingOverall = star.Value;
+    }
+
+    private bool CanSubmitRating() => SelectedPendingRating is not null && RatingOverall is >= 1 and <= 5;
+
+    [RelayCommand(CanExecute = nameof(CanSubmitRating))]
     private async Task SubmitRatingAsync()
     {
-        if (SelectedPendingRating is null) return;
+        if (SelectedPendingRating is not { } pending || !CanSubmitRating()) return;
         await RunAsync(async () =>
         {
-            if (!int.TryParse(RatingOverall, out var overall) || overall is < 1 or > 5)
-                throw new InvalidOperationException("Choose an overall score from 1 to 5.");
-            var scores = RatingScoreInputs.Select(item => new RatingScoreRequest(item.Key, item.Score)).ToArray();
-            await _api.SubmitRatingAsync(SelectedPendingRating.AgreementId,
-                new SubmitRatingRequest(overall, NullIfEmpty(RatingComment), scores), _lifetime.Token);
-            RatingComment = string.Empty;
+            await _api.SubmitRatingAsync(pending.AgreementId, new SubmitRatingRequest(RatingOverall), _lifetime.Token);
             await LoadRatingsAsync();
-            StatusMessage = "Your rating was submitted. Ratings are immutable after submission.";
+            StatusMessage = "Rating submitted.";
         });
     }
 
@@ -968,8 +989,18 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task RequestUserChangesAsync() => await DecideUserAsync("request_changes");
 
+    private string GetLandingPage()
+    {
+        if (IsAdmin) return "Admin";
+        if (CanBrowse) return "Browse";
+        if (CanPost) return "MyTasks";
+        return "Verification";
+    }
+
     private async Task LoadPageAsync(string page)
     {
+        if (page == "Browse" && !CanBrowse) page = GetLandingPage();
+
         ActivePage = page;
         PageTitle = page switch
         {
@@ -1079,22 +1110,42 @@ public partial class MainViewModel : ViewModelBase
 
     private TaskWriteRequest BuildTaskWriteRequest()
     {
-        var budget = ParseOptionalDecimal(TaskBudgetText, "budget");
+        if (TaskScheduleOption is < (int)ScheduleOption.Fixed or > (int)ScheduleOption.ToBeDiscussed)
+            throw new InvalidOperationException("Choose a schedule.");
+        var budget = HasFixedBudget ? ParseOptionalDecimal(TaskBudgetText, "budget") : null;
         var duration = ParseOptionalDecimal(TaskDurationText, "duration");
         var deadline = ParseOptionalDate(TaskDeadlineText, "deadline");
-        var start = ParseOptionalTime(TaskScheduleStart, "start time");
-        var end = ParseOptionalTime(TaskScheduleEnd, "end time");
-        var days = string.IsNullOrWhiteSpace(TaskScheduleDays)
-            ? []
-            : TaskScheduleDays.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var start = HasFixedSchedule ? ParseOptionalTime(TaskScheduleStart, "start time") : null;
+        var end = HasFixedSchedule ? ParseOptionalTime(TaskScheduleEnd, "end time") : null;
+        var days = HasFixedSchedule ? TaskDays.Where(day => day.IsSelected).Select(day => day.Key).ToArray() : [];
         return new TaskWriteRequest(
             TaskTitle.Trim(), TaskCategory, TaskWorkType, TaskDescription.Trim(),
             NullIfEmpty(TaskRequiredActivities), NullIfEmpty(TaskDeliverables), duration,
             NullIfEmpty(TaskSkills), TaskComplexity, budget, TaskBudgetDiscussed,
             TaskPayTiming, NullIfEmpty(TaskPayTimingNote), TaskWorkMode,
-            NullIfEmpty(TaskWorkplaceName), NullIfEmpty(TaskWorkplaceAddress), deadline,
-            days, start, end, NullIfEmpty(TaskScheduleNote), TaskScheduleFlexible,
-            TaskScheduleDiscussed, TaskCanHoursChange);
+            NeedsWorkplace ? NullIfEmpty(TaskWorkplaceName) : null,
+            NeedsWorkplace ? NullIfEmpty(TaskWorkplaceAddress) : null, deadline,
+            days, start, end, NullIfEmpty(TaskScheduleNote),
+            TaskScheduleOption == (int)ScheduleOption.Flexible,
+            TaskScheduleOption == (int)ScheduleOption.ToBeDiscussed,
+            HasFixedSchedule ? TaskCanHoursChange : null);
+    }
+
+    private void ResetTaskForm()
+    {
+        EditingTaskId = null;
+        TaskTitle = TaskDescription = TaskRequiredActivities = TaskDeliverables = TaskSkills = TaskDurationText = string.Empty;
+        TaskBudgetText = TaskPayTimingNote = TaskDeadlineText = TaskScheduleNote = string.Empty;
+        TaskWorkplaceName = TaskWorkplaceAddress = string.Empty;
+        TaskComplexity = "medium";
+        TaskBudgetDiscussed = false;
+        TaskScheduleOption = -1;
+        foreach (var day in TaskDays) day.IsSelected = false;
+        TaskScheduleStart = "09:00";
+        TaskScheduleEnd = "17:00";
+        TaskCanHoursChange = null;
+        HasExistingWorkDetails = false;
+        SelectedCategoryOption = SelectedWorkTypeOption = SelectedWorkModeOption = SelectedPayTimingOption = null;
     }
 
     private void PopulateTaskForm(TaskDetailResponse detail)
@@ -1113,13 +1164,15 @@ public partial class MainViewModel : ViewModelBase
         TaskRequiredActivities = detail.RequiredActivities ?? string.Empty;
         TaskDeliverables = detail.Deliverables ?? string.Empty;
         TaskSkills = detail.SkillRequirements ?? string.Empty;
+        HasExistingWorkDetails = detail.RequiredActivities is not null || detail.Deliverables is not null
+            || detail.SkillRequirements is not null || detail.EstimatedDurationHours is not null;
         TaskDeadlineText = detail.Task.Deadline?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
-        TaskScheduleDays = string.Join(",", detail.ScheduleDays);
+        foreach (var day in TaskDays) day.IsSelected = detail.ScheduleDays.Contains(day.Key);
         TaskScheduleStart = detail.ScheduleStartTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
         TaskScheduleEnd = detail.ScheduleEndTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
         TaskScheduleNote = detail.ScheduleNote ?? string.Empty;
-        TaskScheduleFlexible = detail.ScheduleFlexible;
-        TaskScheduleDiscussed = detail.ScheduleToBeDiscussed;
+        TaskScheduleOption = (int)(detail.ScheduleFlexible ? ScheduleOption.Flexible
+            : detail.ScheduleToBeDiscussed ? ScheduleOption.ToBeDiscussed : ScheduleOption.Fixed);
         TaskCanHoursChange = detail.CanHoursChange;
         TaskWorkplaceName = detail.WorkplaceName ?? string.Empty;
         TaskWorkplaceAddress = detail.WorkplaceAddress ?? string.Empty;
@@ -1165,7 +1218,10 @@ public partial class MainViewModel : ViewModelBase
     });
 
     private async Task LoadAgreementRatingsAsync(Guid agreementId) => await RunAsync(async () =>
-        Replace(AgreementRatings, await _api.GetRatingsForAgreementAsync(agreementId, _lifetime.Token)));
+    {
+        var ratings = await _api.GetRatingsForAgreementAsync(agreementId, _lifetime.Token);
+        if (SelectedPendingRating?.AgreementId == agreementId) Replace(AgreementRatings, ratings);
+    });
 
     private async Task LoadMyReportsAsync() => await RunAsync(async () =>
     {
@@ -1495,14 +1551,13 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedPendingRatingChanged(PendingRatingResponse? value)
     {
         AgreementRatings.Clear();
-        RatingScoreInputs.Clear();
-        if (value is null) return;
-        var dimensions = value.Direction == "poster_to_student"
-            ? _configuration?.PosterToStudentRatingDimensions
-            : _configuration?.StudentToPosterRatingDimensions;
-        if (dimensions is not null)
-            foreach (var dimension in dimensions) RatingScoreInputs.Add(new RatingScoreInput(dimension.Key, dimension.Label));
-        if (IsSignedIn) _ = LoadAgreementRatingsAsync(value.AgreementId);
+        RatingOverall = 0;
+        if (value is not null && IsSignedIn) _ = LoadAgreementRatingsAsync(value.AgreementId);
+    }
+
+    partial void OnRatingOverallChanged(int value)
+    {
+        foreach (var star in RatingStars) star.IsFilled = star.Value <= value;
     }
 
     partial void OnSelectedReportChanged(ReportSummaryResponse? value)
@@ -1545,10 +1600,10 @@ public partial class MainViewModel : ViewModelBase
     }
 
     partial void OnSelectedAccountOptionChanged(TaskMateOption? value) { if (value is not null) RegistrationType = value.Key; }
-    partial void OnSelectedCategoryOptionChanged(TaskMateOption? value) { if (value is not null) TaskCategory = value.Key; }
-    partial void OnSelectedWorkTypeOptionChanged(TaskMateOption? value) { if (value is not null) TaskWorkType = value.Key; }
-    partial void OnSelectedWorkModeOptionChanged(TaskMateOption? value) { if (value is not null) TaskWorkMode = value.Key; }
-    partial void OnSelectedPayTimingOptionChanged(TaskMateOption? value) { if (value is not null) TaskPayTiming = value.Key; }
+    partial void OnSelectedCategoryOptionChanged(TaskMateOption? value) => TaskCategory = value?.Key ?? string.Empty;
+    partial void OnSelectedWorkTypeOptionChanged(TaskMateOption? value) => TaskWorkType = value?.Key ?? string.Empty;
+    partial void OnSelectedWorkModeOptionChanged(TaskMateOption? value) => TaskWorkMode = value?.Key ?? string.Empty;
+    partial void OnSelectedPayTimingOptionChanged(TaskMateOption? value) => TaskPayTiming = value?.Key ?? string.Empty;
     partial void OnSelectedScheduleDayOptionChanged(TaskMateOption? value) { if (value is not null) ScheduleDay = value.Key; }
     partial void OnSelectedPaymentMethodOptionChanged(TaskMateOption? value) { if (value is not null) PaymentMethod = value.Key; }
     partial void OnSelectedReportTypeOptionChanged(TaskMateOption? value) { }

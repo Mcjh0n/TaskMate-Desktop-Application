@@ -4,8 +4,8 @@ public sealed record RatingScoreRequest(string Dimension, int Score);
 
 public sealed record SubmitRatingRequest(
     int OverallExperience,
-    string? Comment,
-    RatingScoreRequest[] Scores);
+    string? Comment = null,
+    RatingScoreRequest[]? Scores = null);
 
 public sealed record PendingRatingResponse(
     Guid AgreementId,
