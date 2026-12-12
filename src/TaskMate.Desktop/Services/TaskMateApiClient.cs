@@ -139,6 +139,9 @@ public sealed class TaskMateApiClient
     public Task<AdminTaskQueueItem[]> GetAdminTasksAsync(CancellationToken cancellationToken = default) =>
         GetAsync<AdminTaskQueueItem[]>("api/v1/admin/tasks", cancellationToken);
 
+    public Task<AdminTaskQueueItem[]> GetReviewedAdminTasksAsync(CancellationToken cancellationToken = default) =>
+        GetAsync<AdminTaskQueueItem[]>("api/v1/admin/tasks?reviewed=true", cancellationToken);
+
     public Task<TaskDetailResponse> GetAdminTaskAsync(Guid id, CancellationToken cancellationToken = default) =>
         GetAsync<TaskDetailResponse>($"api/v1/admin/tasks/{id}", cancellationToken);
 
@@ -299,11 +302,12 @@ public sealed class TaskMateApiClient
             : $"?{Uri.EscapeDataString(key)}={Uri.EscapeDataString(value.Trim())}";
 }
 
-public sealed record AdminTaskQueueItem(Guid Id, string Title, string Category, DateTimeOffset CreatedAt, string PosterName);
+public sealed record AdminTaskQueueItem(Guid Id, string Title, string Category, DateTimeOffset CreatedAt, string PosterName, string? Status = null);
 public sealed record AdminUserQueueItem(Guid Id, string Name, string AccountType, string VerificationStatus, DateTimeOffset SubmittedAt);
 
-public sealed class TaskMateApiException(string message) : Exception(message)
+public sealed class TaskMateApiException(string message, System.Net.HttpStatusCode? statusCode = null) : Exception(message)
 {
+    public System.Net.HttpStatusCode? StatusCode { get; } = statusCode;
     internal static async Task<TaskMateApiException> FromResponseAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -314,16 +318,17 @@ public sealed class TaskMateApiException(string message) : Exception(message)
             {
                 using var document = JsonDocument.Parse(body);
                 var root = document.RootElement;
-                if (root.TryGetProperty("message", out var detail) && detail.ValueKind == JsonValueKind.String)
-                    message = detail.GetString()!;
-                else if (root.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String)
-                    message = title.GetString()!;
-                else if (root.TryGetProperty("errors", out var errors))
+                if (root.ValueKind == JsonValueKind.Object)
                 {
-                    var first = errors.EnumerateObject().SelectMany(item => item.Value.EnumerateArray())
-                        .FirstOrDefault(value => value.ValueKind == JsonValueKind.String);
-                    if (first.ValueKind == JsonValueKind.String)
-                        message = first.GetString()!;
+                    var validationMessage = root.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Object
+                        ? errors.EnumerateObject()
+                            .Where(field => field.Value.ValueKind == JsonValueKind.Array)
+                            .SelectMany(field => field.Value.EnumerateArray())
+                            .Where(value => value.ValueKind == JsonValueKind.String)
+                            .Select(value => value.GetString())
+                            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
+                        : null;
+                    message = validationMessage ?? ReadText(root, "message") ?? ReadText(root, "title") ?? message;
                 }
             }
             catch (JsonException)
@@ -331,6 +336,12 @@ public sealed class TaskMateApiException(string message) : Exception(message)
                 // Do not display an unstructured response body that may contain private server data.
             }
         }
-        return new TaskMateApiException(message);
+        return new TaskMateApiException(message, response.StatusCode);
     }
+
+    private static string? ReadText(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+            && !string.IsNullOrWhiteSpace(value.GetString())
+            ? value.GetString()
+            : null;
 }

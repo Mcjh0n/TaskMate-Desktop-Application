@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaskMate.Domain.Tests", "te
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaskMate.AdminCli", "src\TaskMate.AdminCli\TaskMate.AdminCli.csproj", "{AAD82C84-6FA5-4868-92F6-540747D431F1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TaskMate.Moderation.Tests", "tests\TaskMate.Moderation.Tests\TaskMate.Moderation.Tests.csproj", "{8B8501DA-2C54-4E22-996F-50EA8105D9F4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,6 +131,18 @@ Global
 		{AAD82C84-6FA5-4868-92F6-540747D431F1}.Release|x64.Build.0 = Release|Any CPU
 		{AAD82C84-6FA5-4868-92F6-540747D431F1}.Release|x86.ActiveCfg = Release|Any CPU
 		{AAD82C84-6FA5-4868-92F6-540747D431F1}.Release|x86.Build.0 = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|x64.Build.0 = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Debug|x86.Build.0 = Debug|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|x64.ActiveCfg = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|x64.Build.0 = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|x86.ActiveCfg = Release|Any CPU
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -142,5 +156,6 @@ Global
 		{96B44B9D-ECC8-4E34-A47C-5617533F9547} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{E85CE4B5-5D71-4B69-9D89-AE4FEF6FBFD5} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{AAD82C84-6FA5-4868-92F6-540747D431F1} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
+		{8B8501DA-2C54-4E22-996F-50EA8105D9F4} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal

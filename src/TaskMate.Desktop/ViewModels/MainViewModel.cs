@@ -3,6 +3,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Data.Converters;
 using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,6 +16,8 @@ namespace TaskMate.Desktop.ViewModels;
 
 public partial class MainViewModel : ViewModelBase
 {
+    public static readonly FuncValueConverter<int, bool> EmptyListConverter = new(count => count == 0);
+
     private enum ScheduleOption { Fixed, Flexible, ToBeDiscussed }
 
     private readonly TaskMateApiClient _api = new();
@@ -23,11 +26,12 @@ public partial class MainViewModel : ViewModelBase
     private CancellationTokenSource? _notificationPolling;
     private int _pollSeconds = 15;
     private int _busyCount;
+    private int _applicationLoadVersion;
+    private bool _hasLoadedApplications;
     private string[] _reportEvidenceExtensions = ["jpg", "jpeg", "png", "pdf"];
     private int _reportEvidenceMaxFiles = 5;
     private long _reportEvidenceMaxBytes = 5_242_880;
 
-    public ObservableCollection<TaskMateOption> AccountOptions { get; } = [];
     public ObservableCollection<TaskMateOption> Categories { get; } = [];
     public ObservableCollection<TaskMateOption> WorkTypes { get; } = [];
     public ObservableCollection<TaskMateOption> WorkModes { get; } = [];
@@ -47,13 +51,14 @@ public partial class MainViewModel : ViewModelBase
     public ObservableCollection<RatingResponse> AdminRatings { get; } = [];
     public ObservableCollection<ReportSummaryResponse> MyReports { get; } = [];
     public ObservableCollection<ReportSummaryResponse> AdminReports { get; } = [];
-    public ObservableCollection<TaskSummaryResponse> BrowseTasks { get; } = [];
+    public ObservableCollection<BrowseTaskCard> BrowseTasks { get; } = [];
     public ObservableCollection<TaskSummaryResponse> MyTasks { get; } = [];
     public ObservableCollection<TaskApplicationResponse> MyApplications { get; } = [];
     public ObservableCollection<TaskApplicationResponse> TaskApplications { get; } = [];
     public ObservableCollection<AgreementResponse> MyAgreements { get; } = [];
     public ObservableCollection<ClassScheduleResponse> ClassSchedule { get; } = [];
     public ObservableCollection<AdminTaskQueueItem> AdminTasks { get; } = [];
+    public ObservableCollection<AdminTaskQueueItem> ReviewedAdminTasks { get; } = [];
     public ObservableCollection<AdminUserQueueItem> AdminUsers { get; } = [];
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowConnectionStatus))]
@@ -63,7 +68,6 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string statusMessage = string.Empty;
     [ObservableProperty] private string errorMessage = string.Empty;
     [ObservableProperty] private bool isBusy;
-    [ObservableProperty] private TaskMateOption? selectedAccountOption;
     [ObservableProperty] private TaskMateOption? selectedCategoryOption;
     [ObservableProperty] private TaskMateOption? selectedWorkTypeOption;
     [ObservableProperty] private TaskMateOption? selectedWorkModeOption;
@@ -77,21 +81,18 @@ public partial class MainViewModel : ViewModelBase
     private CurrentUserResponse? currentUser;
     [ObservableProperty] private string accessToken = string.Empty;
     [ObservableProperty] private string activePage = "Browse";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanApplyToSelectedTask)),
+        NotifyPropertyChangedFor(nameof(ShowsDetailView))]
+    private bool isDetailOpen;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsDetailView))]
+    private bool isAgreementTermsEditorOpen;
+    [ObservableProperty] private bool isAgreementWorkEditorOpen;
+    private AgreementVersionResponse? agreementTermsBaseVersion;
     [ObservableProperty] private string pageTitle = "Browse tasks";
     [ObservableProperty] private Guid? editingTaskId;
     [ObservableProperty] private string authMode = "SignIn";
     [ObservableProperty] private string loginEmail = string.Empty;
     [ObservableProperty] private string loginPassword = string.Empty;
-    [ObservableProperty] private string registrationName = string.Empty;
-    [ObservableProperty] private string registrationEmail = string.Empty;
-    [ObservableProperty] private string registrationPassword = string.Empty;
-    [ObservableProperty] private string registrationPasswordConfirmation = string.Empty;
-    [ObservableProperty] private string registrationType = "student";
-    [ObservableProperty] private string registrationIdNumber = string.Empty;
-    [ObservableProperty] private string registrationAffiliation = string.Empty;
-    [ObservableProperty] private string registrationOrganization = string.Empty;
-    [ObservableProperty] private string registrationPosition = string.Empty;
-    [ObservableProperty] private string registrationSupportingInfo = string.Empty;
     [ObservableProperty] private string verificationEmail = string.Empty;
     [ObservableProperty] private string verificationCode = string.Empty;
     [ObservableProperty] private string institutionalEmail = string.Empty;
@@ -117,7 +118,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private Guid? reportMessageId;
     [ObservableProperty] private Guid? reportApplicationTaskId;
     [ObservableProperty] private Guid? reportApplicationId;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnreadNotifications))] private int unreadNotificationCount;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnreadNotifications)),
+        NotifyPropertyChangedFor(nameof(NotificationButtonLabel)), NotifyPropertyChangedFor(nameof(NotificationBadgeText))]
+    private int unreadNotificationCount;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUnreadConversations))] private int unreadConversationCount;
     [ObservableProperty] private bool isDarkMode;
     [ObservableProperty] private string privateIdNumber = string.Empty;
@@ -127,18 +130,25 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string privateSupportingInfo = string.Empty;
     [ObservableProperty] private PrivateAccountDetailsResponse? privateDetails;
     [ObservableProperty] private string searchText = string.Empty;
-    [ObservableProperty] private TaskSummaryResponse? selectedTask;
+    [ObservableProperty] private BrowseTaskCard? selectedTask;
     [ObservableProperty] private TaskDetailResponse? selectedTaskDetail;
     [ObservableProperty] private string applicationMessage = string.Empty;
+    [ObservableProperty] private string applicationErrorMessage = string.Empty;
     [ObservableProperty] private string proposedAmountText = string.Empty;
     [ObservableProperty] private bool checkedVerificationBadge;
     [ObservableProperty] private bool checkedRatingSummary;
     [ObservableProperty] private TaskSummaryResponse? selectedOwnTask;
-    [ObservableProperty] private TaskDetailResponse? selectedOwnTaskDetail;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAcceptApplication)), NotifyPropertyChangedFor(nameof(CanEditSelectedTask))]
+    private TaskDetailResponse? selectedOwnTaskDetail;
     [ObservableProperty] private ConversationSummaryResponse? selectedConversation;
     [ObservableProperty] private ConversationMessageResponse? selectedConversationMessage;
-    [ObservableProperty] private TaskApplicationResponse? selectedApplication;
-    [ObservableProperty] private AgreementResponse? selectedAgreement;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAcceptApplication)),
+        NotifyPropertyChangedFor(nameof(CanDeclineApplication))]
+    private TaskApplicationResponse? selectedApplication;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanWithdrawMyApplication))]
+    private TaskApplicationResponse? selectedMyApplication;
+    [ObservableProperty]
+    private AgreementResponse? selectedAgreement;
     [ObservableProperty] private string taskTitle = string.Empty;
     [ObservableProperty] private string taskDescription = string.Empty;
     [ObservableProperty] private string taskCategory = string.Empty;
@@ -155,7 +165,7 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string taskRequiredActivities = string.Empty;
     [ObservableProperty] private string taskDeliverables = string.Empty;
     [ObservableProperty] private string taskSkills = string.Empty;
-    [ObservableProperty] private string taskDeadlineText = string.Empty;
+    [ObservableProperty] private DateTime? taskDeadline;
     [ObservableProperty] private string taskScheduleStart = "09:00";
     [ObservableProperty] private string taskScheduleEnd = "17:00";
     [ObservableProperty] private string taskScheduleNote = string.Empty;
@@ -172,22 +182,28 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] private ClassScheduleResponse? selectedClassBlock;
     [ObservableProperty] private string reviewNote = string.Empty;
     [ObservableProperty] private AdminTaskQueueItem? selectedAdminTask;
-    [ObservableProperty] private TaskDetailResponse? selectedAdminTaskDetail;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanReviewSelectedAdminTask))]
+    private TaskDetailResponse? selectedAdminTaskDetail;
     [ObservableProperty] private AdminUserQueueItem? selectedAdminUser;
     [ObservableProperty] private PrivateAccountDetailsResponse? selectedAdminUserDetails;
     [ObservableProperty] private string agreementCancellationReason = string.Empty;
     [ObservableProperty] private string versionDeliverables = string.Empty;
     [ObservableProperty] private string versionTerms = string.Empty;
     [ObservableProperty] private string versionFinalAmount = string.Empty;
-    [ObservableProperty] private string versionDueDate = string.Empty;
+    [ObservableProperty] private DateTime? versionDueDate;
     [ObservableProperty] private string versionPaymentArrangement = string.Empty;
     [ObservableProperty] private string paymentAmount = string.Empty;
-    [ObservableProperty] private string paymentDate = string.Empty;
+    [ObservableProperty] private DateTime? paymentDate;
     [ObservableProperty] private string paymentMethod = string.Empty;
     [ObservableProperty] private string paymentNote = string.Empty;
     [ObservableProperty] private bool confirmPaymentReceived;
 
     public bool IsSignedIn => CurrentUser is not null;
+    public bool HasBrowseTasks => BrowseTasks.Count > 0;
+    public bool HasMyApplications => MyApplications.Count > 0;
+    public bool CanApplyToSelectedTask => IsDetailOpen && IsBrowsePage && CanApply
+        && _hasLoadedApplications && SelectedTask is { Application: null };
+    public bool CanWithdrawMyApplication => SelectedMyApplication?.Status == "pending";
     public bool ShowConnectionStatus => ApiStatus != "Connected" || DatabaseStatus != "Connected";
     public bool NeedsWorkplace => TaskWorkMode is "onsite" or "hybrid";
     public bool HasFixedBudget => !TaskBudgetDiscussed;
@@ -210,16 +226,65 @@ public partial class MainViewModel : ViewModelBase
         }
     }
     public bool HasUnreadNotifications => UnreadNotificationCount > 0;
+    public string NotificationBadgeText => UnreadNotificationCount > 99 ? "99+" : UnreadNotificationCount.ToString(CultureInfo.CurrentCulture);
+    public string NotificationButtonLabel => HasUnreadNotifications ? $"Notifications ({UnreadNotificationCount} unread)" : "Notifications";
     public bool HasUnreadConversations => UnreadConversationCount > 0;
     public bool CanBrowse => CurrentUser?.CanBrowse == true;
     public bool CanApply => CurrentUser?.CanApply == true;
     public bool CanPost => CurrentUser?.CanPost == true;
+    public bool IsPosterVerificationPending => CurrentUser is
+        { IsAdministrator: false, AccountType: "FacultyStaff" or "Organization", VerificationStatus: "Pending" };
     public bool CanMessage => CurrentUser?.IsAdministrator != true
         && string.Equals(CurrentUser?.VerificationStatus, "Verified", StringComparison.OrdinalIgnoreCase);
     public bool CanRate => CanMessage;
     public bool CanReviewRatings => CanRate || IsAdmin;
     public bool CanReport => CanMessage;
-    public bool CanEditSelectedTask => CanPost && SelectedOwnTask?.Status is "approved" or "rejected" or "changes_requested";
+    public bool CanEditSelectedTask => CanPost && SelectedOwnTaskDetail?.Task.Status is "approved" or "rejected" or "changes_requested";
+    public bool CanAcceptApplication => CanDeclineApplication && SelectedOwnTaskDetail?.Task.Status == "approved";
+    public bool CanDeclineApplication => CanPost && SelectedApplication is { Status: "pending" } item && item.TaskId == SelectedOwnTask?.Id;
+    public TaskApplicationResponse? AcceptedTaskApplication => SelectedOwnTask is { } task
+        ? TaskApplications.FirstOrDefault(item => item.TaskId == task.Id && item.Status == "accepted") : null;
+    public bool CanOpenApplicantAgreement => CanPost && AcceptedTaskApplication is not null;
+    public bool ShowsDetailView => IsDetailOpen && !IsAgreementTermsEditorOpen;
+    public bool IsAgreementNegotiating => SelectedAgreement?.Status == "negotiating";
+    public bool IsAgreementLocked => SelectedAgreement?.Status == "agreed";
+    private bool IsAgreementPoster => CurrentUser is { IsAdministrator: false } user && user.Id == SelectedAgreement?.PosterId;
+    private bool IsAgreementStudent => CurrentUser is { IsAdministrator: false } user && user.Id == SelectedAgreement?.StudentId;
+    public AgreementVersionResponse? CurrentAgreementVersion =>
+        SelectedAgreement is { CurrentVersionId: Guid id } agreement ? agreement.Versions.FirstOrDefault(item => item.Id == id) : null;
+    public IEnumerable<AgreementVersionResponse> PreviousAgreementVersions =>
+        SelectedAgreement is { } agreement ? agreement.Versions.Where(item => item.Id != agreement.CurrentVersionId) : [];
+    public bool HasPreviousAgreementVersions => PreviousAgreementVersions.Any();
+    private bool HasConfirmedCurrentTerms => CurrentUser is { } user && CurrentAgreementVersion?.ConfirmedBy.Contains(user.Id) == true;
+    public bool CanProposeAgreement => IsAgreementNegotiating && CanMessage && (IsAgreementPoster || IsAgreementStudent);
+    public bool CanConfirmAgreement => CanProposeAgreement && CurrentAgreementVersion is not null && !HasConfirmedCurrentTerms;
+    public bool NeedsInitialAgreementTerms => IsAgreementNegotiating && CurrentAgreementVersion is null;
+    public bool CanMarkDelivered => IsAgreementLocked && IsAgreementStudent
+        && SelectedAgreement?.Completion is not ({ DeliveredAt: not null } or { CompletedAt: not null });
+    public bool CanRecordCompletion => IsAgreementLocked && IsAgreementPoster && SelectedAgreement?.Completion?.CompletedAt is null;
+    private PaymentEventResponse? LatestPaymentEvent => SelectedAgreement?.PaymentEvents.OrderByDescending(item => item.CreatedAt).FirstOrDefault();
+    private bool IsPaymentSettled => LatestPaymentEvent is { Event: "confirmed_received", Amount: { } amount }
+        && CurrentAgreementVersion?.FinalAmount == amount;
+    public bool CanRecordPayment => IsAgreementLocked && IsAgreementPoster && !IsPaymentSettled;
+    public bool CanRespondToPayment => IsAgreementLocked && IsAgreementStudent && LatestPaymentEvent?.Event == "marked_paid";
+    public string AgreementNextStep
+    {
+        get
+        {
+            if (NeedsInitialAgreementTerms) return "Review the task details and send a proposal for the other participant to confirm.";
+            if (IsAgreementNegotiating)
+                return HasConfirmedCurrentTerms
+                    ? "Your confirmation is saved. Waiting for the other participant to confirm these terms."
+                    : "Review the current terms and confirm them when you’re ready.";
+            if (IsAgreementLocked)
+            {
+                if (SelectedAgreement?.Completion?.CompletedAt is not null) return "This task is complete. You can leave a rating in Ratings & feedback.";
+                if (SelectedAgreement?.Completion?.DeliveredAt is not null) return "The work was marked delivered. The poster can review it and record completion.";
+                return "Both participants confirmed the terms. The student can mark the work delivered when it’s ready.";
+            }
+            return string.Empty;
+        }
+    }
     public string TaskSubmitButtonText => EditingTaskId is null ? "Submit for administrator review" : "Resubmit changes for review";
     public bool IsSignInMode => AuthMode == "SignIn";
     public bool IsRegisterMode => AuthMode == "Register";
@@ -229,8 +294,10 @@ public partial class MainViewModel : ViewModelBase
     public bool IsApplicationsPage => ActivePage == "Applications";
     public bool IsAgreementsPage => ActivePage == "Agreements";
     public bool IsSchedulePage => ActivePage == "Schedule";
+    public bool IsSettingsPage => ActivePage == "Settings";
     public bool IsPostTaskPage => ActivePage == "PostTask";
     public bool IsAdminPage => ActivePage == "Admin";
+    public bool CanReviewSelectedAdminTask => SelectedAdminTaskDetail?.Task.Status == "pending_review";
     public bool IsVerificationPage => ActivePage == "Verification";
     public bool IsMessagesPage => ActivePage == "Messages";
     public bool IsNotificationsPage => ActivePage == "Notifications";
@@ -239,9 +306,6 @@ public partial class MainViewModel : ViewModelBase
     public bool IsAdminReportsPage => ActivePage == "AdminReports";
     public bool HasScheduleConflicts { get; private set; }
     public string ScheduleFitMessage { get; private set; } = "Save your classes to compare fixed work hours.";
-    public bool IsOrganizationRegistration => string.Equals(RegistrationType, "Organization", StringComparison.OrdinalIgnoreCase);
-    public bool IsStudentRegistration => string.Equals(RegistrationType, "Student", StringComparison.OrdinalIgnoreCase);
-    public bool IsFacultyRegistration => string.Equals(RegistrationType, "FacultyStaff", StringComparison.OrdinalIgnoreCase);
     public bool IsStudentAccount => string.Equals(CurrentUser?.AccountType, "Student", StringComparison.OrdinalIgnoreCase);
     public bool IsFacultyAccount => string.Equals(CurrentUser?.AccountType, "FacultyStaff", StringComparison.OrdinalIgnoreCase);
     public bool IsOrganizationAccount => string.Equals(CurrentUser?.AccountType, "Organization", StringComparison.OrdinalIgnoreCase);
@@ -262,7 +326,7 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var configuration = await _api.GetConfigurationAsync(_lifetime.Token);
-            Replace(AccountOptions, configuration.UserTypes);
+            ApplyRegistrationConfiguration(configuration);
             Replace(Categories, configuration.Categories);
             Replace(WorkTypes, configuration.WorkTypes);
             Replace(WorkModes, configuration.WorkModes);
@@ -277,7 +341,6 @@ public partial class MainViewModel : ViewModelBase
             _reportEvidenceMaxFiles = configuration.ReportEvidenceMaxFiles;
             _reportEvidenceMaxBytes = configuration.ReportEvidenceMaxBytes;
             _pollSeconds = Math.Clamp(configuration.NotificationsPollSeconds, 5, 120);
-            SelectedAccountOption = AccountOptions.FirstOrDefault();
             SelectedScheduleDayOption = DaysOfWeek.FirstOrDefault();
             SelectedPaymentMethodOption = PaymentMethods.FirstOrDefault();
             SelectedReportTypeOption = ReportTypes.FirstOrDefault();
@@ -314,14 +377,12 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ShowSignIn() { AuthMode = "SignIn"; ClearMessages(); }
-
-    [RelayCommand]
-    private void ShowRegistration() { AuthMode = "Register"; ClearMessages(); }
+    private void ShowSignIn() { ResetRegistrationPasswords(); AuthMode = "SignIn"; ClearMessages(); }
 
     [RelayCommand]
     private void ShowVerification()
     {
+        ResetRegistrationPasswords();
         VerificationEmail = string.IsNullOrWhiteSpace(RegistrationEmail) ? LoginEmail.Trim() : RegistrationEmail.Trim();
         VerificationCode = string.Empty;
         AuthMode = "Verify";
@@ -337,30 +398,11 @@ public partial class MainViewModel : ViewModelBase
             AccessToken = token.AccessToken;
             _api.SetAccessToken(AccessToken);
             CurrentUser = token.User;
+            StartNotificationPolling();
             LoginPassword = string.Empty;
             StatusMessage = $"Welcome, {token.User.Name}.";
             await LoadPageAsync(GetLandingPage());
             if (token.User.AccountType == "Student") await LoadMyScheduleAsync();
-        });
-    }
-
-    [RelayCommand]
-    private async Task RegisterAsync()
-    {
-        await RunAsync(async () =>
-        {
-            if (!Enum.TryParse<AccountType>(RegistrationType, true, out var type))
-                throw new InvalidOperationException("Choose an account type.");
-            var request = new RegisterRequest(
-                RegistrationName.Trim(), RegistrationEmail.Trim(), RegistrationPassword,
-                RegistrationPasswordConfirmation, type,
-                NullIfEmpty(RegistrationIdNumber), NullIfEmpty(RegistrationAffiliation),
-                NullIfEmpty(RegistrationOrganization), NullIfEmpty(RegistrationPosition),
-                NullIfEmpty(RegistrationSupportingInfo));
-            var result = await _api.RegisterAsync(request, _lifetime.Token);
-            VerificationEmail = RegistrationEmail.Trim();
-            AuthMode = "Verify";
-            StatusMessage = result.Message;
         });
     }
 
@@ -405,6 +447,27 @@ public partial class MainViewModel : ViewModelBase
     private async Task ShowVerificationSettingsAsync() => await LoadPageAsync("Verification");
 
     [RelayCommand]
+    private async Task RefreshVerificationStatusAsync()
+    {
+        if (!IsPosterVerificationPending) return;
+
+        var session = AccessToken;
+        await RunAsync(async () =>
+        {
+            var account = await _api.GetMeAsync(_lifetime.Token);
+            if (session != AccessToken) return;
+
+            CurrentUser = account;
+            if (PrivateDetails is { } details)
+                PrivateDetails = details with { VerificationStatus = account.VerificationStatus };
+
+            StatusMessage = account.CanPost ? "Your account is verified. You can now post a task."
+                : IsPosterVerificationPending ? "Your account is still awaiting administrator verification."
+                : "Your account verification status was updated. Check Account verification in Settings.";
+        });
+    }
+
+    [RelayCommand]
     private async Task SavePrivateDetailsAsync()
     {
         await RunAsync(async () =>
@@ -428,20 +491,32 @@ public partial class MainViewModel : ViewModelBase
         StopNotificationPolling();
         AccessToken = string.Empty;
         CurrentUser = null;
+        BackToList();
         LoginEmail = LoginPassword = string.Empty;
         ResetTaskForm();
         BrowseTasks.Clear();
+        SelectedTask = null;
+        ClearApplicationDraft();
         MyTasks.Clear();
         MyApplications.Clear();
+        SelectedMyApplication = null;
+        _hasLoadedApplications = false;
+        _applicationLoadVersion++;
+        OnPropertyChanged(nameof(HasBrowseTasks));
+        OnPropertyChanged(nameof(HasMyApplications));
         MyAgreements.Clear();
         ClassSchedule.Clear();
         Conversations.Clear();
         ConversationMessages.Clear();
         NotificationItems.Clear();
+        UnreadNotificationCount = UnreadConversationCount = 0;
         PendingRatings.Clear();
         SelectedPendingRating = null;
         AgreementRatings.Clear();
         AdminRatings.Clear();
+        AdminTasks.Clear();
+        ReviewedAdminTasks.Clear();
+        AdminUsers.Clear();
         MyReports.Clear();
         AdminReports.Clear();
         ReportDetails = null;
@@ -464,9 +539,67 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task ShowApplicationsAsync() => await LoadPageAsync("Applications");
     [RelayCommand]
+    private async Task OpenTaskApplicationAsync()
+    {
+        if (SelectedTask?.Application is not { } application || !CanApply) return;
+        await LoadPageAsync("Applications");
+        OpenDetails(MyApplications.FirstOrDefault(item => item.Id == application.Id));
+    }
+
+    [RelayCommand]
+    private void OpenDetails(object? item)
+    {
+        switch (ActivePage, item)
+        {
+            case ("Browse", BrowseTaskCard task): SelectedTask = task; break;
+            case ("MyTasks", TaskSummaryResponse task): SelectedOwnTask = task; break;
+            case ("Applications", TaskApplicationResponse application): SelectedMyApplication = application; break;
+            case ("Agreements", AgreementResponse agreement): SelectedAgreement = agreement; break;
+            case ("Messages", ConversationSummaryResponse conversation): SelectedConversation = conversation; break;
+            case ("Reports", ReportSummaryResponse report): SelectedReport = report; break;
+            case ("AdminReports", ReportSummaryResponse report): SelectedAdminReport = report; break;
+            case ("Ratings", PendingRatingResponse rating): SelectedPendingRating = rating; break;
+            case ("Ratings", RatingResponse rating): SelectedAdminRating = rating; break;
+            case ("Admin", AdminTaskQueueItem task): SelectedAdminTask = task; break;
+            case ("Admin", AdminUserQueueItem user): SelectedAdminUser = user; break;
+            default: return;
+        }
+        IsDetailOpen = true;
+    }
+
+    [RelayCommand]
+    private void BackToList()
+    {
+        IsAgreementTermsEditorOpen = false;
+        IsDetailOpen = false;
+        ClearMessages();
+        SelectedTask = null;
+        SelectedOwnTask = null;
+        SelectedApplication = null;
+        SelectedMyApplication = null;
+        SelectedAgreement = null;
+        SelectedConversation = null;
+        SelectedConversationMessage = null;
+        MessageDraft = string.Empty;
+        StopMessagePolling();
+        SelectedReport = null;
+        SelectedAdminReport = null;
+        SelectedPendingRating = null;
+        SelectedAdminRating = null;
+        SelectedAdminTask = null;
+        SelectedAdminUser = null;
+        ReviewNote = string.Empty;
+    }
+
+    [RelayCommand]
     private async Task ShowAgreementsAsync() => await LoadPageAsync("Agreements");
     [RelayCommand]
-    private async Task ShowScheduleAsync() => await LoadPageAsync("Schedule");
+    private async Task ShowScheduleAsync()
+    {
+        if (CanApply) await LoadPageAsync("Schedule");
+    }
+    [RelayCommand]
+    private async Task ShowSettingsAsync() => await LoadPageAsync("Settings");
     [RelayCommand]
     private async Task ShowPostTaskAsync() => await LoadPageAsync("PostTask");
     [RelayCommand]
@@ -501,7 +634,7 @@ public partial class MainViewModel : ViewModelBase
         ReportApplicationTaskId = null;
         ReportApplicationId = null;
         ReportContext = $"Task: {SelectedTask.Title}";
-        await LoadPageAsync("Reports");
+        await OpenReportFormAsync();
     }
 
     [RelayCommand]
@@ -515,7 +648,7 @@ public partial class MainViewModel : ViewModelBase
         ReportApplicationTaskId = null;
         ReportApplicationId = null;
         ReportContext = $"Agreement: {SelectedAgreement.TaskTitle}";
-        await LoadPageAsync("Reports");
+        await OpenReportFormAsync();
     }
 
     [RelayCommand]
@@ -529,7 +662,7 @@ public partial class MainViewModel : ViewModelBase
         ReportApplicationTaskId = null;
         ReportApplicationId = null;
         ReportContext = $"Message in: {SelectedConversation.TaskTitle}";
-        await LoadPageAsync("Reports");
+        await OpenReportFormAsync();
     }
 
     [RelayCommand]
@@ -543,7 +676,14 @@ public partial class MainViewModel : ViewModelBase
         ReportApplicationTaskId = SelectedOwnTask.Id;
         ReportApplicationId = SelectedApplication.Id;
         ReportContext = $"Applicant: {SelectedApplication.ApplicantName} — {SelectedOwnTask.Title}";
+        await OpenReportFormAsync();
+    }
+
+    private async Task OpenReportFormAsync()
+    {
+        ReportDescription = string.Empty;
         await LoadPageAsync("Reports");
+        IsDetailOpen = true;
     }
 
     [RelayCommand]
@@ -574,7 +714,7 @@ public partial class MainViewModel : ViewModelBase
             ReportTaskId = ReportAgreementId = ReportConversationId = ReportMessageId = null;
             ReportApplicationTaskId = ReportApplicationId = null;
             await LoadMyReportsAsync();
-            SelectedReport = MyReports.FirstOrDefault(item => item.Id == reportId);
+            OpenDetails(MyReports.FirstOrDefault(item => item.Id == reportId));
             StatusMessage = "Your report was sent to the administrator team.";
         });
     }
@@ -657,27 +797,40 @@ public partial class MainViewModel : ViewModelBase
     private async Task SearchAsync() => await LoadBrowseAsync();
 
     [RelayCommand]
-    private async Task RefreshAsync() => await LoadPageAsync(ActivePage);
+    private async Task RefreshAsync()
+    {
+        await LoadPageAsync(ActivePage, keepDetails: true);
+        if (IsMessagesPage && IsDetailOpen && SelectedConversation is { } conversation)
+            await LoadConversationAsync(conversation.Id);
+    }
 
     [RelayCommand]
     private async Task ApplyAsync()
     {
-        if (SelectedTask is null) return;
+        if (SelectedTask is not { } task || !CanApplyToSelectedTask || CurrentUser is not { } student) return;
+        StatusMessage = string.Empty;
         await RunAsync(async () =>
         {
-            decimal? amount = null;
-            if (!string.IsNullOrWhiteSpace(ProposedAmountText))
-            {
-                if (!decimal.TryParse(ProposedAmountText, NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed))
-                    throw new InvalidOperationException("Enter a valid proposed amount.");
-                amount = parsed;
-            }
-            await _api.ApplyAsync(SelectedTask.Id,
-                new ApplyToTaskRequest(ApplicationMessage.Trim(), amount, CheckedVerificationBadge, CheckedRatingSummary), _lifetime.Token);
-            ApplicationMessage = string.Empty;
-            ProposedAmountText = string.Empty;
-            StatusMessage = "Your application was sent.";
-            await LoadApplicationsAsync();
+            var message = ApplicationMessage.Trim();
+            if (message.Length == 0)
+                throw new InvalidOperationException("Write a short message to the poster before applying.");
+            if (!CheckedVerificationBadge || !CheckedRatingSummary)
+                throw new InvalidOperationException("Review the poster’s verification status and rating summary, then check both boxes.");
+
+            var amount = ParseOptionalDecimal(ProposedAmountText, "proposed");
+            if (amount < 0)
+                throw new InvalidOperationException("Enter a proposed amount of zero or more, or leave it blank.");
+
+            var application = await _api.ApplyAsync(task.Id, new ApplyToTaskRequest(message, amount,
+                CheckedVerificationBadge, CheckedRatingSummary), _lifetime.Token);
+            if (CurrentUser?.Id != student.Id) return;
+
+            SaveApplicationLocally(application);
+            if (SelectedTask?.Id == task.Id) ClearApplicationDraft();
+        }, message =>
+        {
+            if (CurrentUser?.Id == student.Id && SelectedTask?.Id == task.Id)
+                ApplicationErrorMessage = message;
         });
     }
 
@@ -756,68 +909,162 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task WithdrawApplicationAsync()
     {
-        if (SelectedApplication is null) return;
+        if (SelectedMyApplication is not { Status: "pending" } application || CurrentUser is not { } student) return;
         await RunAsync(async () =>
         {
-            await _api.WithdrawApplicationAsync(SelectedApplication.Id, _lifetime.Token);
-            await LoadApplicationsAsync();
-            StatusMessage = "Application withdrawn.";
+            await _api.WithdrawApplicationAsync(application.Id, _lifetime.Token);
+            if (CurrentUser?.Id == student.Id) SaveApplicationLocally(application with { Status = "withdrawn" });
         });
     }
 
     [RelayCommand]
     private async Task LoadTaskApplicationsAsync()
     {
-        if (SelectedOwnTask is null) return;
+        if (SelectedOwnTask is not { } task) return;
         await RunAsync(async () =>
         {
-            var values = await _api.GetApplicationsForTaskAsync(SelectedOwnTask.Id, _lifetime.Token);
+            var values = await _api.GetApplicationsForTaskAsync(task.Id, _lifetime.Token);
+            if (SelectedOwnTask?.Id != task.Id) return;
+            var applicationId = SelectedApplication?.Id;
             Replace(TaskApplications, values);
+            SelectedApplication = FindSelection(TaskApplications, applicationId, item => item.Id);
+            NotifyAcceptedTaskApplicationChanged();
         });
     }
 
     [RelayCommand]
     private async Task AcceptApplicationAsync()
     {
-        if (SelectedOwnTask is null || SelectedApplication is null) return;
+        if (!CanAcceptApplication) return;
         await RespondToApplicationAsync(true);
     }
 
     [RelayCommand]
     private async Task DeclineApplicationAsync()
     {
-        if (SelectedOwnTask is null || SelectedApplication is null) return;
+        if (!CanDeclineApplication) return;
         await RespondToApplicationAsync(false);
+    }
+
+    [RelayCommand]
+    private async Task OpenApplicantAgreementAsync()
+    {
+        if (!CanOpenApplicantAgreement || AcceptedTaskApplication is not { } application) return;
+        await OpenAgreementForApplicationAsync(application.Id);
+    }
+
+    private async Task OpenAgreementForApplicationAsync(Guid applicationId)
+    {
+        await LoadPageAsync("Agreements");
+        if (!IsAgreementsPage) return;
+        var agreement = MyAgreements.FirstOrDefault(item => item.ApplicationId == applicationId && item.Status != "cancelled");
+        if (agreement is not null) OpenDetails(agreement);
+        else if (ErrorMessage.Length == 0)
+            ErrorMessage = "The agreement could not be found. Refresh this page to check for it again.";
+    }
+
+    [RelayCommand]
+    private async Task RefreshSelectedAgreementAsync()
+    {
+        if (SelectedAgreement is not { } agreement) return;
+        await RunAsync(async () => ReplaceAgreement(await _api.GetAgreementAsync(agreement.Id, _lifetime.Token)));
     }
 
     [RelayCommand]
     private async Task ConfirmAgreementAsync()
     {
-        if (SelectedAgreement?.CurrentVersionId is not Guid versionId) return;
+        if (!CanConfirmAgreement || SelectedAgreement is not { CurrentVersionId: Guid versionId } agreement) return;
         await RunAsync(async () =>
         {
-            var updated = await _api.ConfirmAgreementVersionAsync(SelectedAgreement.Id, versionId, _lifetime.Token);
+            AgreementResponse updated;
+            try
+            {
+                updated = await _api.ConfirmAgreementVersionAsync(agreement.Id, versionId, _lifetime.Token);
+            }
+            catch (TaskMateApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                updated = await _api.GetAgreementAsync(agreement.Id, _lifetime.Token);
+                ReplaceAgreement(updated);
+                if (SelectedAgreement?.Id != agreement.Id) return;
+                if (updated.CurrentVersionId != versionId && updated.Status == "negotiating")
+                {
+                    ErrorMessage = "The terms changed. Review the latest terms before confirming.";
+                    return;
+                }
+                if (updated.Status != "agreed" || updated.CurrentVersionId != versionId) throw;
+            }
             ReplaceAgreement(updated);
-            StatusMessage = "Your agreement confirmation was recorded.";
         });
+    }
+
+    [RelayCommand]
+    private async Task OpenAgreementTermsEditorAsync()
+    {
+        if (!IsAgreementsPage || !IsDetailOpen || !CanProposeAgreement || SelectedAgreement is not { } agreement) return;
+        ClearMessages();
+        await RunAsync(async () =>
+        {
+            var updated = await _api.GetAgreementAsync(agreement.Id, _lifetime.Token);
+            if (!IsAgreementsPage || !IsDetailOpen || SelectedAgreement?.Id != updated.Id) return;
+            ReplaceAgreement(updated);
+            if (!CanProposeAgreement) return;
+
+            var current = CurrentAgreementVersion;
+            var draft = updated.InitialDraft;
+            var usesLegacyApi = current is null && draft is null;
+            if (usesLegacyApi)
+            {
+                if (!IsAgreementPoster)
+                    throw new InvalidOperationException("Ask the poster to propose terms, or restart the local API from the current TaskMate project.");
+                var posting = await _api.GetMyTaskAsync(updated.TaskId, _lifetime.Token);
+                var amount = posting.Task.Budget;
+                if (posting.Task.BudgetToBeDiscussed)
+                {
+                    var applications = await _api.GetApplicationsForTaskAsync(updated.TaskId, _lifetime.Token);
+                    amount = applications.FirstOrDefault(item => item.Id == updated.ApplicationId)?.ProposedAmount;
+                }
+                if (!IsAgreementsPage || !IsDetailOpen || SelectedAgreement?.Id != updated.Id
+                    || SelectedAgreement.CurrentVersionId is not null || !CanProposeAgreement) return;
+                draft = AgreementDraftResponse.FromPosting(posting.Task.Description, posting.Deliverables, posting.RequiredActivities,
+                    amount, posting.Task.Deadline, posting.Task.PayTimingToBeDiscussed ? null : posting.Task.PayTimingLabel,
+                    posting.PayTimingNote);
+            }
+
+            agreementTermsBaseVersion = current;
+            VersionFinalAmount = (current?.FinalAmount ?? draft?.FinalAmount)?.ToString("G29", CultureInfo.InvariantCulture) ?? string.Empty;
+            VersionDueDate = (current?.DueDate ?? draft?.DueDate)?.ToDateTime(TimeOnly.MinValue);
+            VersionDeliverables = current?.Deliverables ?? draft?.Deliverables ?? string.Empty;
+            VersionTerms = current is { HasAdditionalTerms: true } ? current.Terms : draft?.Terms ?? string.Empty;
+            VersionPaymentArrangement = current?.PaymentArrangement ?? draft?.PaymentArrangement ?? string.Empty;
+            IsAgreementWorkEditorOpen = false;
+            IsAgreementTermsEditorOpen = true;
+        });
+    }
+
+    [RelayCommand]
+    private void CloseAgreementTermsEditor()
+    {
+        IsAgreementTermsEditorOpen = false;
+        ClearMessages();
     }
 
     [RelayCommand]
     private async Task ProposeAgreementAsync()
     {
-        if (SelectedAgreement is null) return;
+        if (!IsAgreementTermsEditorOpen || !CanProposeAgreement || SelectedAgreement is not { } agreement) return;
         await RunAsync(async () =>
         {
             if (!decimal.TryParse(VersionFinalAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
                 throw new InvalidOperationException("Enter the agreed amount.");
-            var dueDate = ParseRequiredDate(VersionDueDate, "due date");
-            var current = SelectedAgreement.Versions.LastOrDefault();
+            var dueDate = RequireDate(VersionDueDate, "due date");
+            var work = VersionDeliverables.Trim();
+            var terms = NullIfEmpty(VersionTerms) ?? (agreement.AcceptsOptionalTerms ? null : work);
             var request = new AgreementVersionRequest(
-                current?.Id, VersionDeliverables.Trim(), VersionTerms.Trim(), amount, current?.StartDate,
+                agreementTermsBaseVersion?.Id, work, terms, amount, agreementTermsBaseVersion?.StartDate,
                 dueDate, VersionPaymentArrangement.Trim(), null);
-            var updated = await _api.ProposeAgreementVersionAsync(SelectedAgreement.Id, request, _lifetime.Token);
+            var updated = await _api.ProposeAgreementVersionAsync(agreement.Id, request, _lifetime.Token);
             ReplaceAgreement(updated);
-            StatusMessage = "A new agreement version is ready for both participants to confirm.";
+            if (SelectedAgreement?.Id == agreement.Id) IsAgreementTermsEditorOpen = false;
         });
     }
 
@@ -836,65 +1083,57 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private async Task MarkDeliveredAsync()
     {
-        if (SelectedAgreement is null) return;
-        await UpdateAgreementAsync(() => _api.MarkDeliveredAsync(SelectedAgreement.Id, new MarkDeliveredRequest(null), _lifetime.Token), "Delivery marked. The poster can now record completion.");
+        if (!CanMarkDelivered || SelectedAgreement is not { } agreement) return;
+        await UpdateAgreementAsync(agreement.Id, () => _api.MarkDeliveredAsync(agreement.Id, new MarkDeliveredRequest(null), _lifetime.Token));
     }
 
     [RelayCommand]
     private async Task RecordCompletionAsync()
     {
-        if (SelectedAgreement is null) return;
-        await UpdateAgreementAsync(() => _api.RecordCompletionAsync(SelectedAgreement.Id, new RecordCompletionRequest(null), _lifetime.Token), "Task completion recorded.");
+        if (!CanRecordCompletion || SelectedAgreement is not { } agreement) return;
+        await UpdateAgreementAsync(agreement.Id, () => _api.RecordCompletionAsync(agreement.Id, new RecordCompletionRequest(null), _lifetime.Token));
     }
 
     [RelayCommand]
     private async Task MarkPaidAsync()
     {
-        if (SelectedAgreement is null) return;
-        await RunAsync(async () =>
+        if (!CanRecordPayment || SelectedAgreement is not { } agreement) return;
+        await UpdateAgreementAsync(agreement.Id, () =>
         {
             if (!decimal.TryParse(PaymentAmount, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount))
                 throw new InvalidOperationException("Enter the amount paid.");
-            var paidOn = ParseRequiredDate(PaymentDate, "payment date");
-            await _api.MarkPaidAsync(SelectedAgreement.Id, new MarkPaidRequest(amount, paidOn, PaymentMethod, NullIfEmpty(PaymentNote)), _lifetime.Token);
-            await LoadAgreementsAsync();
-            StatusMessage = "Payment status recorded. Payment moves directly between the users.";
+            var paidOn = RequireDate(PaymentDate, "payment date");
+            return _api.MarkPaidAsync(agreement.Id, new MarkPaidRequest(amount, paidOn, PaymentMethod, NullIfEmpty(PaymentNote)), _lifetime.Token);
         });
     }
 
     [RelayCommand]
     private async Task ConfirmPaymentAsync()
     {
-        if (SelectedAgreement is null) return;
-        await RunAsync(async () =>
+        if (!CanRespondToPayment || SelectedAgreement is not { } agreement) return;
+        await UpdateAgreementAsync(agreement.Id, () =>
         {
             decimal? amount = ParseOptionalDecimal(PaymentAmount, "amount");
-            await _api.ConfirmPaymentAsync(SelectedAgreement.Id, new ConfirmReceivedRequest(amount), _lifetime.Token);
-            await LoadAgreementsAsync();
-            StatusMessage = "Your payment response was recorded.";
+            return _api.ConfirmPaymentAsync(agreement.Id, new ConfirmReceivedRequest(amount), _lifetime.Token);
         });
     }
 
     [RelayCommand]
     private async Task ReportPaymentNotReceivedAsync()
     {
-        if (SelectedAgreement is null) return;
-        await RunAsync(async () =>
-        {
-            await _api.ReportPaymentNotReceivedAsync(SelectedAgreement.Id, _lifetime.Token);
-            await LoadAgreementsAsync();
-            StatusMessage = "Your payment response was recorded.";
-        });
+        if (!CanRespondToPayment || SelectedAgreement is not { } agreement) return;
+        await UpdateAgreementAsync(agreement.Id, () => _api.ReportPaymentNotReceivedAsync(agreement.Id, _lifetime.Token));
     }
 
     [RelayCommand]
     private async Task SendMessageAsync()
     {
-        if (SelectedConversation is null) return;
+        if (SelectedConversation is not { IsClosed: false } conversation || string.IsNullOrWhiteSpace(MessageDraft)) return;
         await RunAsync(async () =>
         {
-            var sent = await _api.SendMessageAsync(SelectedConversation.Id,
+            var sent = await _api.SendMessageAsync(conversation.Id,
                 new ConversationMessageRequest(MessageDraft.Trim()), _lifetime.Token);
+            if (!IsMessagesPage || SelectedConversation?.Id != conversation.Id) return;
             if (ConversationMessages.All(item => item.Id != sent.Id)) ConversationMessages.Add(sent);
             MessageDraft = string.Empty;
             await LoadConversationsAsync();
@@ -930,22 +1169,32 @@ public partial class MainViewModel : ViewModelBase
         if (notification.ConversationId is Guid conversationId)
         {
             await LoadPageAsync("Messages");
-            SelectedConversation = Conversations.FirstOrDefault(item => item.Id == conversationId) ?? SelectedConversation;
+            OpenDetails(Conversations.FirstOrDefault(item => item.Id == conversationId));
+        }
+        else if (notification.ReportId is Guid reportId)
+        {
+            await LoadPageAsync(IsAdmin ? "AdminReports" : "Reports");
+            OpenDetails((IsAdmin ? AdminReports : MyReports).FirstOrDefault(item => item.Id == reportId));
         }
         else if (notification.AgreementId is Guid agreementId)
         {
             await LoadPageAsync("Agreements");
-            SelectedAgreement = MyAgreements.FirstOrDefault(item => item.Id == agreementId) ?? SelectedAgreement;
+            OpenDetails(MyAgreements.FirstOrDefault(item => item.Id == agreementId));
         }
         else if (notification.TaskId is Guid taskId && CanPost && notification.LocalTarget == $"/tasks/{taskId}")
         {
             await LoadPageAsync("MyTasks");
-            SelectedOwnTask = MyTasks.FirstOrDefault(item => item.Id == taskId);
+            OpenDetails(MyTasks.FirstOrDefault(item => item.Id == taskId));
+        }
+        else if (notification.ApplicationId is Guid applicationId && CanApply)
+        {
+            await LoadPageAsync("Applications");
+            OpenDetails(MyApplications.FirstOrDefault(item => item.Id == applicationId));
         }
         else if (notification.TaskId is Guid browseTaskId && CanBrowse)
         {
             await LoadPageAsync("Browse");
-            SelectedTask = BrowseTasks.FirstOrDefault(item => item.Id == browseTaskId) ?? SelectedTask;
+            OpenDetails(BrowseTasks.FirstOrDefault(item => item.Id == browseTaskId));
         }
     }
 
@@ -997,10 +1246,11 @@ public partial class MainViewModel : ViewModelBase
         return "Verification";
     }
 
-    private async Task LoadPageAsync(string page)
+    private async Task LoadPageAsync(string page, bool keepDetails = false)
     {
         if (page == "Browse" && !CanBrowse) page = GetLandingPage();
 
+        if (!keepDetails || page != ActivePage) BackToList();
         ActivePage = page;
         PageTitle = page switch
         {
@@ -1009,6 +1259,7 @@ public partial class MainViewModel : ViewModelBase
             "Applications" => "My applications",
             "Agreements" => "Agreements and payments",
             "Schedule" => "My class schedule",
+            "Settings" => "Settings",
             "PostTask" => "Post a task",
             "Admin" => "Administrator review",
             "Verification" => "Account verification",
@@ -1024,6 +1275,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsApplicationsPage));
         OnPropertyChanged(nameof(IsAgreementsPage));
         OnPropertyChanged(nameof(IsSchedulePage));
+        OnPropertyChanged(nameof(IsSettingsPage));
         OnPropertyChanged(nameof(IsPostTaskPage));
         OnPropertyChanged(nameof(IsAdminPage));
         OnPropertyChanged(nameof(IsVerificationPage));
@@ -1034,7 +1286,6 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsAdminReportsPage));
         ClearMessages();
         if (page != "Messages") StopMessagePolling();
-        if (page != "Notifications") StopNotificationPolling();
 
         switch (page)
         {
@@ -1046,10 +1297,7 @@ public partial class MainViewModel : ViewModelBase
             case "Admin": await LoadAdminAsync(); break;
             case "Verification": await LoadPrivateDetailsAsync(); break;
             case "Messages": await LoadConversationsAsync(); break;
-            case "Notifications":
-                await LoadNotificationsAsync();
-                StartNotificationPolling();
-                break;
+            case "Notifications": await LoadNotificationsAsync(); break;
             case "Ratings": await LoadRatingsAsync(); break;
             case "Reports": await LoadMyReportsAsync(); break;
             case "AdminReports": await LoadAdminReportsAsync(); break;
@@ -1060,9 +1308,19 @@ public partial class MainViewModel : ViewModelBase
     {
         await RunAsync(async () =>
         {
-            Replace(BrowseTasks, await _api.BrowseAsync(SearchText, _lifetime.Token));
-            if (BrowseTasks.Count == 0) SelectedTask = null;
-            else if (SelectedTask is null || BrowseTasks.All(item => item.Id != SelectedTask.Id)) SelectedTask = BrowseTasks[0];
+            var studentId = CurrentUser?.Id;
+            var tasks = await _api.BrowseAsync(SearchText, _lifetime.Token);
+            if (CurrentUser?.Id != studentId) return;
+
+            var selectedId = SelectedTask?.Id;
+            Replace(BrowseTasks, tasks.Select(task => new BrowseTaskCard(task)
+            {
+                Application = MyApplications.FirstOrDefault(application => application.TaskId == task.Id),
+            }));
+            SelectedTask = FindSelection(BrowseTasks, selectedId, item => item.Id);
+            if (selectedId is not null && SelectedTask is null && IsBrowsePage) BackToList();
+            OnPropertyChanged(nameof(HasBrowseTasks));
+            if (CanApply) await LoadApplicationsAsync();
         });
     }
 
@@ -1070,21 +1328,60 @@ public partial class MainViewModel : ViewModelBase
     {
         await RunAsync(async () =>
         {
+            var selectedId = SelectedOwnTask?.Id;
             Replace(MyTasks, await _api.GetMyTasksAsync(_lifetime.Token));
-            if (MyTasks.Count == 0) SelectedOwnTask = null;
-            else if (SelectedOwnTask is null || MyTasks.All(item => item.Id != SelectedOwnTask.Id)) SelectedOwnTask = MyTasks[0];
-            else SelectedOwnTask = MyTasks.First(item => item.Id == SelectedOwnTask.Id);
+            SelectedOwnTask = FindSelection(MyTasks, selectedId, item => item.Id);
+            if (selectedId is not null && SelectedOwnTask is null && IsMyTasksPage) BackToList();
         });
     }
 
-    private async Task LoadApplicationsAsync() => await RunAsync(async () =>
-        Replace(MyApplications, await _api.GetMyApplicationsAsync(_lifetime.Token)));
+    private async Task LoadApplicationsAsync()
+    {
+        if (!CanApply || CurrentUser is not { } student) return;
+        var loadVersion = ++_applicationLoadVersion;
+        await RunAsync(async () =>
+        {
+            var applications = await _api.GetMyApplicationsAsync(_lifetime.Token);
+            if (CurrentUser?.Id != student.Id || loadVersion != _applicationLoadVersion) return;
+
+            var selectedId = SelectedMyApplication?.Id;
+            Replace(MyApplications, applications);
+            SelectedMyApplication = FindSelection(MyApplications, selectedId, item => item.Id);
+            if (selectedId is not null && SelectedMyApplication is null && IsApplicationsPage) BackToList();
+            OnPropertyChanged(nameof(HasMyApplications));
+            _hasLoadedApplications = true;
+            foreach (var card in BrowseTasks)
+                card.Application = applications.FirstOrDefault(application => application.TaskId == card.Id);
+            OnPropertyChanged(nameof(CanApplyToSelectedTask));
+        });
+    }
+
+    private void SaveApplicationLocally(TaskApplicationResponse application)
+    {
+        _applicationLoadVersion++;
+        var existing = MyApplications.FirstOrDefault(item => item.Id == application.Id);
+        if (existing is null) MyApplications.Insert(0, application);
+        else MyApplications[MyApplications.IndexOf(existing)] = application;
+        if (SelectedMyApplication?.Id == application.Id) SelectedMyApplication = application;
+        OnPropertyChanged(nameof(HasMyApplications));
+
+        var card = BrowseTasks.FirstOrDefault(item => item.Id == application.TaskId);
+        if (card is not null) card.Application = application;
+        OnPropertyChanged(nameof(CanApplyToSelectedTask));
+    }
+
+    private void ClearApplicationDraft()
+    {
+        ApplicationMessage = ProposedAmountText = ApplicationErrorMessage = string.Empty;
+        CheckedVerificationBadge = CheckedRatingSummary = false;
+    }
 
     private async Task LoadAgreementsAsync() => await RunAsync(async () =>
     {
+        var selectedId = SelectedAgreement?.Id;
         Replace(MyAgreements, await _api.GetMyAgreementsAsync(_lifetime.Token));
-        if (SelectedAgreement is null || MyAgreements.All(item => item.Id != SelectedAgreement.Id))
-            SelectedAgreement = MyAgreements.FirstOrDefault();
+        SelectedAgreement = FindSelection(MyAgreements, selectedId, item => item.Id);
+        if (selectedId is not null && SelectedAgreement is null && IsAgreementsPage) BackToList();
     });
 
     private async Task LoadMyScheduleAsync() => await RunAsync(async () =>
@@ -1095,18 +1392,41 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task LoadAdminAsync() => await RunAsync(async () =>
     {
+        var taskId = SelectedAdminTask?.Id;
+        var userId = SelectedAdminUser?.Id;
         Replace(AdminTasks, await _api.GetAdminTasksAsync(_lifetime.Token));
+        Replace(ReviewedAdminTasks, await _api.GetReviewedAdminTasksAsync(_lifetime.Token));
         Replace(AdminUsers, await _api.GetAdminUsersAsync(_lifetime.Token));
-        if (AdminTasks.Count == 0) { SelectedAdminTask = null; SelectedAdminTaskDetail = null; }
-        else if (SelectedAdminTask is null || AdminTasks.All(item => item.Id != SelectedAdminTask.Id)) SelectedAdminTask = AdminTasks[0];
-        else SelectedAdminTask = AdminTasks.First(item => item.Id == SelectedAdminTask.Id);
+        var selectedTask = FindSelection(AdminTasks, taskId, item => item.Id)
+            ?? FindSelection(ReviewedAdminTasks, taskId, item => item.Id);
+        if (selectedTask is not null && SelectedAdminTask == selectedTask)
+            await LoadAdminTaskDetailsAsync(selectedTask.Id);
+        else
+            SelectedAdminTask = selectedTask;
+        SelectedAdminUser = FindSelection(AdminUsers, userId, item => item.Id);
+        if (IsAdminPage && (taskId is not null || userId is not null)
+            && SelectedAdminTask is null && SelectedAdminUser is null) BackToList();
     });
 
     private async Task LoadOwnTaskDetailsAsync(Guid taskId) => await RunAsync(async () =>
-        SelectedOwnTaskDetail = await _api.GetMyTaskAsync(taskId, _lifetime.Token));
+    {
+        var detail = await _api.GetMyTaskAsync(taskId, _lifetime.Token);
+        if (SelectedOwnTask?.Id != taskId) return;
+        SelectedOwnTaskDetail = detail;
+        UpdateMyTaskCard(detail.Task);
+    });
+
+    private void UpdateMyTaskCard(TaskSummaryResponse task)
+    {
+        var existing = MyTasks.FirstOrDefault(item => item.Id == task.Id);
+        if (existing is not null) MyTasks[MyTasks.IndexOf(existing)] = task;
+    }
 
     private async Task LoadAdminTaskDetailsAsync(Guid taskId) => await RunAsync(async () =>
-        SelectedAdminTaskDetail = await _api.GetAdminTaskAsync(taskId, _lifetime.Token));
+    {
+        var detail = await _api.GetAdminTaskAsync(taskId, _lifetime.Token);
+        if (SelectedAdminTask?.Id == taskId && IsAdmin) SelectedAdminTaskDetail = detail;
+    });
 
     private TaskWriteRequest BuildTaskWriteRequest()
     {
@@ -1114,7 +1434,7 @@ public partial class MainViewModel : ViewModelBase
             throw new InvalidOperationException("Choose a schedule.");
         var budget = HasFixedBudget ? ParseOptionalDecimal(TaskBudgetText, "budget") : null;
         var duration = ParseOptionalDecimal(TaskDurationText, "duration");
-        var deadline = ParseOptionalDate(TaskDeadlineText, "deadline");
+        var deadline = TaskDeadline is { } date ? DateOnly.FromDateTime(date) : (DateOnly?)null;
         var start = HasFixedSchedule ? ParseOptionalTime(TaskScheduleStart, "start time") : null;
         var end = HasFixedSchedule ? ParseOptionalTime(TaskScheduleEnd, "end time") : null;
         var days = HasFixedSchedule ? TaskDays.Where(day => day.IsSelected).Select(day => day.Key).ToArray() : [];
@@ -1135,7 +1455,8 @@ public partial class MainViewModel : ViewModelBase
     {
         EditingTaskId = null;
         TaskTitle = TaskDescription = TaskRequiredActivities = TaskDeliverables = TaskSkills = TaskDurationText = string.Empty;
-        TaskBudgetText = TaskPayTimingNote = TaskDeadlineText = TaskScheduleNote = string.Empty;
+        TaskBudgetText = TaskPayTimingNote = TaskScheduleNote = string.Empty;
+        TaskDeadline = null;
         TaskWorkplaceName = TaskWorkplaceAddress = string.Empty;
         TaskComplexity = "medium";
         TaskBudgetDiscussed = false;
@@ -1166,7 +1487,7 @@ public partial class MainViewModel : ViewModelBase
         TaskSkills = detail.SkillRequirements ?? string.Empty;
         HasExistingWorkDetails = detail.RequiredActivities is not null || detail.Deliverables is not null
             || detail.SkillRequirements is not null || detail.EstimatedDurationHours is not null;
-        TaskDeadlineText = detail.Task.Deadline?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+        TaskDeadline = detail.Task.Deadline?.ToDateTime(TimeOnly.MinValue);
         foreach (var day in TaskDays) day.IsSelected = detail.ScheduleDays.Contains(day.Key);
         TaskScheduleStart = detail.ScheduleStartTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
         TaskScheduleEnd = detail.ScheduleEndTime?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty;
@@ -1184,37 +1505,34 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task LoadConversationsAsync() => await RunAsync(async () =>
     {
+        var selectedId = SelectedConversation?.Id;
         Replace(Conversations, await _api.GetConversationsAsync(_lifetime.Token));
-        if (Conversations.Count == 0)
-        {
-            SelectedConversation = null;
-            ConversationMessages.Clear();
-        }
-        else if (SelectedConversation is null || Conversations.All(item => item.Id != SelectedConversation.Id))
-        {
-            SelectedConversation = Conversations[0];
-        }
-        else
-        {
-            SelectedConversation = Conversations.Single(item => item.Id == SelectedConversation.Id);
-        }
+        SelectedConversation = FindSelection(Conversations, selectedId, item => item.Id);
+        if (selectedId is not null && SelectedConversation is null && IsMessagesPage) BackToList();
     });
 
-    private async Task LoadNotificationsAsync() => await RunAsync(async () =>
+    private async Task LoadNotificationsAsync() => await RunAsync(() => UpdateNotificationsAsync(_lifetime.Token));
+
+    private async Task UpdateNotificationsAsync(CancellationToken cancellationToken)
     {
-        var summary = await _api.GetNotificationSummaryAsync(_lifetime.Token);
+        if (CurrentUser is not { } user) return;
+        var summary = await _api.GetNotificationSummaryAsync(cancellationToken);
+        if (CurrentUser?.Id != user.Id || cancellationToken.IsCancellationRequested) return;
         UnreadNotificationCount = summary.UnreadCount;
         UnreadConversationCount = summary.UnreadConversationCount;
         Replace(NotificationItems, summary.Items);
-    });
+    }
 
     private async Task LoadRatingsAsync() => await RunAsync(async () =>
     {
+        var pendingId = SelectedPendingRating?.AgreementId;
+        var ratingId = SelectedAdminRating?.Id;
         Replace(PendingRatings, CanRate ? await _api.GetPendingRatingsAsync(_lifetime.Token) : []);
         if (IsAdmin) Replace(AdminRatings, await _api.GetAdminRatingsAsync(_lifetime.Token));
-        if (PendingRatings.Count == 0) SelectedPendingRating = null;
-        else if (SelectedPendingRating is null || PendingRatings.All(item => item.AgreementId != SelectedPendingRating.AgreementId))
-            SelectedPendingRating = PendingRatings[0];
+        SelectedPendingRating = FindSelection(PendingRatings, pendingId, item => item.AgreementId);
+        SelectedAdminRating = FindSelection(AdminRatings, ratingId, item => item.Id);
+        if (IsRatingsPage && (pendingId is not null || ratingId is not null)
+            && SelectedPendingRating is null && SelectedAdminRating is null) BackToList();
     });
 
     private async Task LoadAgreementRatingsAsync(Guid agreementId) => await RunAsync(async () =>
@@ -1225,23 +1543,25 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task LoadMyReportsAsync() => await RunAsync(async () =>
     {
+        var selectedId = SelectedReport?.Id;
         Replace(MyReports, CanReport ? await _api.GetMyReportsAsync(_lifetime.Token) : []);
-        if (MyReports.Count == 0) { SelectedReport = null; ReportDetails = null; }
-        else if (SelectedReport is null || MyReports.All(item => item.Id != SelectedReport.Id)) SelectedReport = MyReports[0];
-        if (SelectedReport is not null && IsReportsPage) ReportDetails = await _api.GetReportAsync(SelectedReport.Id, _lifetime.Token);
+        SelectedReport = FindSelection(MyReports, selectedId, item => item.Id);
+        if (selectedId is not null && SelectedReport is null && IsReportsPage) BackToList();
     });
 
     private async Task LoadAdminReportsAsync() => await RunAsync(async () =>
     {
+        var selectedId = SelectedAdminReport?.Id;
         Replace(AdminReports, IsAdmin ? await _api.GetAdminReportsAsync(_lifetime.Token) : []);
-        if (AdminReports.Count == 0) { SelectedAdminReport = null; ReportDetails = null; }
-        else if (SelectedAdminReport is null || AdminReports.All(item => item.Id != SelectedAdminReport.Id)) SelectedAdminReport = AdminReports[0];
-        if (SelectedAdminReport is not null && IsAdminReportsPage) ReportDetails = await _api.GetReportAsync(SelectedAdminReport.Id, _lifetime.Token);
+        SelectedAdminReport = FindSelection(AdminReports, selectedId, item => item.Id);
+        if (selectedId is not null && SelectedAdminReport is null && IsAdminReportsPage) BackToList();
     });
 
     private async Task LoadReportDetailsAsync(Guid reportId) => await RunAsync(async () =>
     {
-        ReportDetails = await _api.GetReportAsync(reportId, _lifetime.Token);
+        var details = await _api.GetReportAsync(reportId, _lifetime.Token);
+        if (SelectedReport?.Id != reportId && SelectedAdminReport?.Id != reportId) return;
+        ReportDetails = details;
         ReportStatementDraft = string.Empty;
     });
 
@@ -1251,7 +1571,7 @@ public partial class MainViewModel : ViewModelBase
     private void StartNotificationPolling()
     {
         StopNotificationPolling();
-        if (!IsNotificationsPage || !IsSignedIn) return;
+        if (!IsSignedIn) return;
         var cancellation = new CancellationTokenSource();
         _notificationPolling = cancellation;
         _ = PollNotificationsAsync(cancellation.Token);
@@ -1270,24 +1590,23 @@ public partial class MainViewModel : ViewModelBase
         {
             try
             {
-                await Task.Delay(TimeSpan.FromSeconds(_pollSeconds), cancellationToken);
-                if (!IsNotificationsPage) return;
-                var summary = await _api.GetNotificationSummaryAsync(cancellationToken);
-                UnreadNotificationCount = summary.UnreadCount;
-                UnreadConversationCount = summary.UnreadConversationCount;
-                Replace(NotificationItems, summary.Items);
+                await UpdateNotificationsAsync(cancellationToken);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
             catch { /* Poll errors are transient and notification bodies are never logged. */ }
+            try { await Task.Delay(TimeSpan.FromSeconds(_pollSeconds), cancellationToken); }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
         }
     }
 
     private async Task LoadConversationAsync(Guid id)
     {
         StopMessagePolling();
+        var userId = CurrentUser?.Id;
         await RunAsync(async () =>
         {
             var result = await _api.GetConversationAsync(id, _lifetime.Token);
+            if (!IsMessagesPage || CurrentUser?.Id != userId || SelectedConversation?.Id != id) return;
             ConversationMessages.Clear();
             foreach (var message in result.Messages) ConversationMessages.Add(message);
             StartMessagePolling();
@@ -1331,6 +1650,7 @@ public partial class MainViewModel : ViewModelBase
                 if (SelectedConversation?.Id != conversationId || !IsMessagesPage) return;
                 var after = ConversationMessages.LastOrDefault()?.CreatedAt;
                 var updates = await _api.GetMessageUpdatesAsync(conversationId, after, cancellationToken);
+                if (cancellationToken.IsCancellationRequested || SelectedConversation?.Id != conversationId || !IsMessagesPage) return;
                 foreach (var message in updates)
                     if (ConversationMessages.All(item => item.Id != message.Id)) ConversationMessages.Add(message);
             }
@@ -1349,7 +1669,10 @@ public partial class MainViewModel : ViewModelBase
     });
 
     private async Task LoadAdminUserDetailsAsync(Guid userId) => await RunAsync(async () =>
-        SelectedAdminUserDetails = await _api.GetAdminUserDetailsAsync(userId, _lifetime.Token));
+    {
+        var details = await _api.GetAdminUserDetailsAsync(userId, _lifetime.Token);
+        if (SelectedAdminUser?.Id == userId && IsAdmin) SelectedAdminUserDetails = details;
+    });
 
     private void PopulatePrivateDetails()
     {
@@ -1364,42 +1687,81 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task LoadTaskDetailAsync(Guid id)
     {
+        var userId = CurrentUser?.Id;
         await RunAsync(async () =>
         {
-            SelectedTaskDetail = await _api.GetTaskAsync(id, _lifetime.Token);
+            var detail = await _api.GetTaskAsync(id, _lifetime.Token);
+            if (CurrentUser?.Id != userId || SelectedTask?.Id != id) return;
+            SelectedTaskDetail = detail;
             RefreshScheduleFit();
         });
     }
 
     private async Task RespondToApplicationAsync(bool accept)
     {
+        if (SelectedOwnTask is not { } task || SelectedApplication is not { } application || CurrentUser is not { } poster) return;
         await RunAsync(async () =>
         {
-            await _api.RespondToApplicationAsync(SelectedOwnTask!.Id, SelectedApplication!.Id, accept, _lifetime.Token);
+            try
+            {
+                await _api.RespondToApplicationAsync(task.Id, application.Id, accept, _lifetime.Token);
+            }
+            catch (TaskMateApiException exception) when (exception.StatusCode == System.Net.HttpStatusCode.Conflict
+                && CurrentUser?.Id == poster.Id && SelectedOwnTask?.Id == task.Id)
+            {
+                await LoadOwnTaskDetailsAsync(task.Id);
+                await LoadTaskApplicationsAsync();
+                if (accept && SelectedOwnTask?.Id == task.Id && AcceptedTaskApplication?.Id == application.Id)
+                {
+                    await OpenAgreementForApplicationAsync(application.Id);
+                    return;
+                }
+                throw;
+            }
+            if (CurrentUser?.Id != poster.Id) return;
+
+            if (accept) UpdateMyTaskCard(task with { Status = "assigned" });
+            if (SelectedOwnTask?.Id != task.Id) return;
+
+            var updated = application with { Status = accept ? "accepted" : "declined" };
+            var existing = TaskApplications.FirstOrDefault(item => item.Id == application.Id);
+            var wasSelected = SelectedApplication?.Id == application.Id;
+            if (existing is not null) TaskApplications[TaskApplications.IndexOf(existing)] = updated;
+            if (wasSelected) SelectedApplication = updated;
+            NotifyAcceptedTaskApplicationChanged();
+            if (accept && SelectedOwnTaskDetail is { } detail)
+                SelectedOwnTaskDetail = detail with { Task = detail.Task with { Status = "assigned" } };
+            if (accept)
+            {
+                await OpenAgreementForApplicationAsync(application.Id);
+                return;
+            }
+            await LoadOwnTaskDetailsAsync(task.Id);
             await LoadTaskApplicationsAsync();
-            await LoadAgreementsAsync();
-            StatusMessage = accept ? "Application accepted. An agreement is ready to negotiate." : "Application declined.";
+            if (SelectedOwnTask?.Id == task.Id)
+                StatusMessage = "Application declined.";
         });
     }
 
-    private async Task UpdateAgreementAsync(Func<Task<System.Text.Json.JsonElement>> action, string success)
+    private async Task UpdateAgreementAsync(Guid agreementId, Func<Task<System.Text.Json.JsonElement>> action)
     {
         await RunAsync(async () =>
         {
             await action();
-            await LoadAgreementsAsync();
-            StatusMessage = success;
+            ReplaceAgreement(await _api.GetAgreementAsync(agreementId, _lifetime.Token));
         });
     }
 
     private async Task ReviewTaskAsync(string decision)
     {
-        if (SelectedAdminTask is null) return;
+        if (SelectedAdminTaskDetail is not { Task.Status: "pending_review" } detail) return;
         await RunAsync(async () =>
         {
-            await _api.ReviewTaskAsync(SelectedAdminTask.Id, new TaskReviewRequest(decision, NullIfEmpty(ReviewNote)), _lifetime.Token);
+            await _api.ReviewTaskAsync(detail.Task.Id,
+                new TaskReviewRequest(decision, NullIfEmpty(ReviewNote), detail.SubmissionRevision), _lifetime.Token);
+            BackToList();
             await LoadAdminAsync();
-            StatusMessage = "Task review decision recorded.";
+            StatusMessage = "Decision recorded. Open Reviewed tasks to see the history.";
         });
     }
 
@@ -1432,7 +1794,7 @@ public partial class MainViewModel : ViewModelBase
         for (var i = 0; i < MyAgreements.Count; i++)
             if (MyAgreements[i].Id == updated.Id) { index = i; break; }
         if (index >= 0) MyAgreements[index] = updated;
-        SelectedAgreement = updated;
+        if (SelectedAgreement?.Id == updated.Id) SelectedAgreement = updated;
     }
 
     private void RefreshScheduleFit()
@@ -1458,16 +1820,17 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ScheduleFitMessage));
     }
 
-    private async Task RunAsync(Func<Task> action)
+    private async Task RunAsync(Func<Task> action, Action<string>? setError = null)
     {
+        setError ??= message => ErrorMessage = message;
         if (Interlocked.Increment(ref _busyCount) == 1) IsBusy = true;
-        ErrorMessage = string.Empty;
+        setError(string.Empty);
         try { await action(); }
-        catch (TaskMateApiException exception) { ErrorMessage = exception.Message; }
-        catch (HttpRequestException) { ErrorMessage = "The TaskMate API could not be reached."; }
-        catch (TaskCanceledException) { ErrorMessage = "The request timed out. Check the API connection and try again."; }
-        catch (InvalidOperationException exception) { ErrorMessage = exception.Message; }
-        catch (FormatException exception) { ErrorMessage = exception.Message; }
+        catch (TaskMateApiException exception) { setError(exception.Message); }
+        catch (HttpRequestException) { setError("The TaskMate API could not be reached."); }
+        catch (TaskCanceledException) { setError("The request timed out. Check the API connection and try again."); }
+        catch (InvalidOperationException exception) { setError(exception.Message); }
+        catch (FormatException exception) { setError(exception.Message); }
         finally { IsBusy = Interlocked.Decrement(ref _busyCount) > 0; }
     }
 
@@ -1483,16 +1846,8 @@ public partial class MainViewModel : ViewModelBase
         return result;
     }
 
-    private static DateOnly? ParseOptionalDate(string value, string label)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        if (!DateOnly.TryParse(value, CultureInfo.InvariantCulture, out var result))
-            throw new FormatException($"Enter the {label} as YYYY-MM-DD.");
-        return result;
-    }
-
-    private static DateOnly ParseRequiredDate(string value, string label) =>
-        ParseOptionalDate(value, label) ?? throw new FormatException($"Enter the {label} as YYYY-MM-DD.");
+    private static DateOnly RequireDate(DateTime? value, string label) =>
+        value is { } date ? DateOnly.FromDateTime(date) : throw new InvalidOperationException($"Choose the {label}.");
 
     private static TimeOnly? ParseOptionalTime(string value, string label)
     {
@@ -1511,22 +1866,73 @@ public partial class MainViewModel : ViewModelBase
         foreach (var item in items) target.Add(item);
     }
 
-    partial void OnSelectedTaskChanged(TaskSummaryResponse? value)
+    private static T? FindSelection<T>(IEnumerable<T> items, Guid? id, Func<T, Guid> key) where T : class =>
+        id is Guid selectedId ? items.FirstOrDefault(item => key(item) == selectedId) : null;
+
+    partial void OnSelectedTaskChanged(BrowseTaskCard? oldValue, BrowseTaskCard? newValue)
     {
-        SelectedTaskDetail = null;
-        if (value is not null && IsSignedIn) _ = LoadTaskDetailAsync(value.Id);
+        OnPropertyChanged(nameof(CanApplyToSelectedTask));
+        if (oldValue?.Id != newValue?.Id)
+        {
+            ClearApplicationDraft();
+            SelectedTaskDetail = null;
+        }
+        if (newValue is not null && IsSignedIn) _ = LoadTaskDetailAsync(newValue.Id);
     }
 
     partial void OnSelectedOwnTaskChanged(TaskSummaryResponse? value)
     {
         TaskApplications.Clear();
+        NotifyAcceptedTaskApplicationChanged();
         SelectedOwnTaskDetail = null;
         OnPropertyChanged(nameof(CanEditSelectedTask));
+        OnPropertyChanged(nameof(CanDeclineApplication));
+        OnPropertyChanged(nameof(CanAcceptApplication));
         if (value is not null && IsSignedIn)
         {
             _ = LoadTaskApplicationsAsync();
             _ = LoadOwnTaskDetailsAsync(value.Id);
         }
+    }
+
+    private void NotifyAcceptedTaskApplicationChanged()
+    {
+        OnPropertyChanged(nameof(AcceptedTaskApplication));
+        OnPropertyChanged(nameof(CanOpenApplicantAgreement));
+    }
+
+    partial void OnSelectedAgreementChanged(AgreementResponse? oldValue, AgreementResponse? newValue)
+    {
+        NotifyAgreementWorkflowChanged();
+        if (oldValue?.Id == newValue?.Id)
+        {
+            if (!CanProposeAgreement) IsAgreementTermsEditorOpen = false;
+            return;
+        }
+        IsAgreementTermsEditorOpen = false;
+        agreementTermsBaseVersion = null;
+        VersionFinalAmount = VersionDeliverables = VersionTerms = VersionPaymentArrangement = string.Empty;
+        VersionDueDate = null;
+        AgreementCancellationReason = string.Empty;
+        PaymentAmount = PaymentNote = string.Empty;
+        PaymentDate = null;
+    }
+
+    private void NotifyAgreementWorkflowChanged()
+    {
+        OnPropertyChanged(nameof(IsAgreementNegotiating));
+        OnPropertyChanged(nameof(IsAgreementLocked));
+        OnPropertyChanged(nameof(CurrentAgreementVersion));
+        OnPropertyChanged(nameof(PreviousAgreementVersions));
+        OnPropertyChanged(nameof(HasPreviousAgreementVersions));
+        OnPropertyChanged(nameof(CanProposeAgreement));
+        OnPropertyChanged(nameof(CanConfirmAgreement));
+        OnPropertyChanged(nameof(NeedsInitialAgreementTerms));
+        OnPropertyChanged(nameof(CanMarkDelivered));
+        OnPropertyChanged(nameof(CanRecordCompletion));
+        OnPropertyChanged(nameof(CanRecordPayment));
+        OnPropertyChanged(nameof(CanRespondToPayment));
+        OnPropertyChanged(nameof(AgreementNextStep));
     }
 
     partial void OnSelectedAdminTaskChanged(AdminTaskQueueItem? value)
@@ -1541,10 +1947,11 @@ public partial class MainViewModel : ViewModelBase
         if (value is not null && IsAdmin) _ = LoadAdminUserDetailsAsync(value.Id);
     }
 
-    partial void OnSelectedConversationChanged(ConversationSummaryResponse? value)
+    partial void OnSelectedConversationChanged(ConversationSummaryResponse? oldValue, ConversationSummaryResponse? newValue)
     {
+        if (oldValue?.Id == newValue?.Id) return;
         ConversationMessages.Clear();
-        if (value is not null && IsSignedIn && IsMessagesPage) _ = LoadConversationAsync(value.Id);
+        if (newValue is not null && IsSignedIn && IsMessagesPage) _ = LoadConversationAsync(newValue.Id);
         else StopMessagePolling();
     }
 
@@ -1574,15 +1981,21 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnCurrentUserChanged(CurrentUserResponse? value)
     {
+        NotifyAgreementWorkflowChanged();
+        OnPropertyChanged(nameof(CanApplyToSelectedTask));
         OnPropertyChanged(nameof(CurrentUserInitials));
         OnPropertyChanged(nameof(IsStudentAccount));
         OnPropertyChanged(nameof(IsFacultyAccount));
         OnPropertyChanged(nameof(IsOrganizationAccount));
+        OnPropertyChanged(nameof(IsPosterVerificationPending));
         OnPropertyChanged(nameof(CanMessage));
         OnPropertyChanged(nameof(CanRate));
         OnPropertyChanged(nameof(CanReviewRatings));
         OnPropertyChanged(nameof(CanReport));
         OnPropertyChanged(nameof(CanEditSelectedTask));
+        OnPropertyChanged(nameof(CanAcceptApplication));
+        OnPropertyChanged(nameof(CanDeclineApplication));
+        OnPropertyChanged(nameof(CanOpenApplicantAgreement));
     }
 
     partial void OnActivePageChanged(string value) => OnPropertyChanged(nameof(IsBrowsePage));
@@ -1592,14 +2005,6 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsRegisterMode));
         OnPropertyChanged(nameof(IsVerifyMode));
     }
-    partial void OnRegistrationTypeChanged(string value)
-    {
-        OnPropertyChanged(nameof(IsOrganizationRegistration));
-        OnPropertyChanged(nameof(IsStudentRegistration));
-        OnPropertyChanged(nameof(IsFacultyRegistration));
-    }
-
-    partial void OnSelectedAccountOptionChanged(TaskMateOption? value) { if (value is not null) RegistrationType = value.Key; }
     partial void OnSelectedCategoryOptionChanged(TaskMateOption? value) => TaskCategory = value?.Key ?? string.Empty;
     partial void OnSelectedWorkTypeOptionChanged(TaskMateOption? value) => TaskWorkType = value?.Key ?? string.Empty;
     partial void OnSelectedWorkModeOptionChanged(TaskMateOption? value) => TaskWorkMode = value?.Key ?? string.Empty;

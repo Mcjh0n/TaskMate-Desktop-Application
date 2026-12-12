@@ -39,7 +39,7 @@ public static class AgreementEndpoints
 
     private static async Task<IResult> ShowAsync(
         Guid agreementId, ClaimsPrincipal principal, TaskMateDbContext db,
-        CancellationToken cancellationToken)
+        IOptions<TaskMateOptions> settings, CancellationToken cancellationToken)
     {
         var user = await TaskApiHelpers.CurrentUserAsync(principal, db, cancellationToken);
         var agreement = await db.Agreements.Include(item => item.Versions)
@@ -47,7 +47,8 @@ public static class AgreementEndpoints
         if (agreement is null) return Results.NotFound();
         if (user is null || (user.Id != agreement.PosterId && user.Id != agreement.StudentId && !user.IsAdministrator))
             return Results.Forbid();
-        return Results.Ok(await ToResponseAsync(agreement, db, cancellationToken));
+        return Results.Ok(await ToResponseAsync(agreement, db, cancellationToken,
+            draftOptions: user.IsAdministrator ? null : settings.Value));
     }
 
     private static async Task<IResult> ProposeVersionAsync(
@@ -71,14 +72,15 @@ public static class AgreementEndpoints
         var termLimit = Math.Clamp(settings.Value.Agreement.TermsMaxLength, 1, 10000);
         if (string.IsNullOrWhiteSpace(request.Deliverables) || request.Deliverables.Trim().Length > termLimit)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["deliverables"] = [$"Enter deliverables in {termLimit} characters or fewer."] });
-        if (string.IsNullOrWhiteSpace(request.Terms) || request.Terms.Trim().Length > termLimit)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["terms"] = [$"Enter agreement terms in {termLimit} characters or fewer."] });
+        var terms = request.Terms?.Trim() ?? string.Empty;
+        if (terms.Length > termLimit)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["terms"] = [$"Keep additional terms to {termLimit} characters or fewer."] });
         if (request.FinalAmount < 0 || request.FinalAmount > 1_000_000)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["finalAmount"] = ["Enter a valid final amount."] });
         if (request.StartDate is not null && request.DueDate < request.StartDate)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["dueDate"] = ["The due date must be on or after the start date."] });
         if (string.IsNullOrWhiteSpace(request.PaymentArrangement) || request.PaymentArrangement.Length > 500)
-            return Results.ValidationProblem(new Dictionary<string, string[]> { ["paymentArrangement"] = ["Describe when and how payment will be arranged."] });
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["paymentArrangement"] = ["Enter when payment is due in 500 characters or fewer."] });
 
         var task = await db.Tasks.SingleOrDefaultAsync(item => item.Id == agreement.TaskId, cancellationToken);
         if (task is null) return Results.NotFound();
@@ -89,7 +91,7 @@ public static class AgreementEndpoints
             VersionNumber = agreement.Versions.Count == 0 ? 1 : agreement.Versions.Max(item => item.VersionNumber) + 1,
             ProposedBy = user.Id,
             Deliverables = request.Deliverables.Trim(),
-            Terms = request.Terms.Trim(),
+            Terms = terms,
             FinalAmount = request.FinalAmount,
             StartDate = request.StartDate,
             DueDate = request.DueDate,
@@ -251,7 +253,8 @@ public static class AgreementEndpoints
             .ToArrayAsync(cancellationToken);
     }
     private static async Task<AgreementResponse> ToResponseAsync(
-        TaskMateAgreement agreement, TaskMateDbContext db, CancellationToken cancellationToken)
+        TaskMateAgreement agreement, TaskMateDbContext db, CancellationToken cancellationToken,
+        TaskMateOptions? draftOptions = null)
     {
         var task = await db.Tasks.SingleAsync(item => item.Id == agreement.TaskId, cancellationToken);
         var poster = await db.Users.SingleAsync(item => item.Id == agreement.PosterId, cancellationToken);
@@ -296,7 +299,32 @@ public static class AgreementEndpoints
             agreement.CurrentVersionId,
             mapped,
             await CompletionResponseAsync(agreement.Id, db, cancellationToken),
-            await PaymentResponsesAsync(agreement.Id, db, cancellationToken));
+            await PaymentResponsesAsync(agreement.Id, db, cancellationToken))
+        {
+            AcceptsOptionalTerms = true,
+            InitialDraft = draftOptions is not null && agreement.Status == "negotiating" && agreement.CurrentVersionId is null
+                ? await BuildInitialDraftAsync(agreement, task, draftOptions, db, cancellationToken)
+                : null,
+        };
+    }
+
+    private static async Task<AgreementDraftResponse> BuildInitialDraftAsync(
+        TaskMateAgreement agreement, TaskPosting task, TaskMateOptions options,
+        TaskMateDbContext db, CancellationToken cancellationToken)
+    {
+        var amount = task.Budget;
+        if (task.IsBudgetToBeDiscussed)
+        {
+            amount = await db.TaskApplications
+                .Where(item => item.Id == agreement.ApplicationId)
+                .Select(item => item.ProposedAmount)
+                .SingleOrDefaultAsync(cancellationToken);
+        }
+
+        var timing = !task.IsPayTimingToBeDiscussed && task.PayTiming is { } key
+            ? options.PayTimings.GetValueOrDefault(key) : null;
+        return AgreementDraftResponse.FromPosting(task.Description, task.Deliverables, task.RequiredActivities,
+            amount, task.Deadline, timing, task.PayTimingNote);
     }
 }
 

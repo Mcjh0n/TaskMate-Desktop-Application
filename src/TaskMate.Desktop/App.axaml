@@ -11,41 +11,50 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F7F5" />
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F4F5EF" />
                     <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#F7FAF8" />
-                    <SolidColorBrush x:Key="SidebarBrush" Color="#173F33" />
-                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#557267" />
-                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#12372D" />
-                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#2B6049" />
-                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#28684D" />
-                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#19362B" />
-                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4F6359" />
-                    <SolidColorBrush x:Key="TextMutedBrush" Color="#65776D" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#F7F8F4" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#102F25" />
+                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#36584A" />
+                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#17392D" />
+                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#2C513F" />
+                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#274739" />
+                    <SolidColorBrush x:Key="BrandGoldBrush" Color="#E5C66E" />
+                    <SolidColorBrush x:Key="BrandGoldForegroundBrush" Color="#193429" />
+                    <SolidColorBrush x:Key="GoldSubtleBrush" Color="#FBF3D9" />
+                    <SolidColorBrush x:Key="GoldTextBrush" Color="#6A4B0A" />
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#182E25" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#435A50" />
+                    <SolidColorBrush x:Key="TextMutedBrush" Color="#586D62" />
                     <SolidColorBrush x:Key="TextOnSidebarBrush" Color="#E2EEE7" />
                     <SolidColorBrush x:Key="TextOnSidebarMutedBrush" Color="#B5CDC1" />
-                    <SolidColorBrush x:Key="AccentBrush" Color="#227652" />
-                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#195F43" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#1E6347" />
+                    <SolidColorBrush x:Key="AccentHoverBrush" Color="#174D37" />
                     <SolidColorBrush x:Key="AccentForegroundBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="AccentSubtleBrush" Color="#EAF3EE" />
                     <SolidColorBrush x:Key="AccentSelectionBrush" Color="#B8D7C5" />
-                    <SolidColorBrush x:Key="BorderBrush" Color="#DCE5DF" />
-                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#B7C7BD" />
+                    <SolidColorBrush x:Key="BorderBrush" Color="#DDE5DB" />
+                    <SolidColorBrush x:Key="BorderStrongBrush" Color="#A7BBAE" />
                     <SolidColorBrush x:Key="DisabledBrush" Color="#E5EBE7" />
                     <SolidColorBrush x:Key="SuccessBrush" Color="#28684D" />
                     <SolidColorBrush x:Key="DangerBrush" Color="#A33333" />
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#F8F3E8" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#8B6940" />
+                    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#FAEEEE" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#121A16" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#1D2822" />
-                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#222F28" />
-                    <SolidColorBrush x:Key="SidebarBrush" Color="#102B23" />
-                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#40564A" />
-                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#0C241D" />
-                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#1D6244" />
-                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#205A42" />
+                    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#111B16" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#1C2A22" />
+                    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="#24342A" />
+                    <SolidColorBrush x:Key="SidebarBrush" Color="#0C261D" />
+                    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#314C3E" />
+                    <SolidColorBrush x:Key="SidebarPanelBrush" Color="#163328" />
+                    <SolidColorBrush x:Key="SidebarAvatarBrush" Color="#2C513F" />
+                    <SolidColorBrush x:Key="SidebarActiveBrush" Color="#264A39" />
+                    <SolidColorBrush x:Key="BrandGoldBrush" Color="#E5C66E" />
+                    <SolidColorBrush x:Key="BrandGoldForegroundBrush" Color="#193429" />
+                    <SolidColorBrush x:Key="GoldSubtleBrush" Color="#3B3523" />
+                    <SolidColorBrush x:Key="GoldTextBrush" Color="#F1D185" />
                     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#EAF1EC" />
                     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C0CEC5" />
                     <SolidColorBrush x:Key="TextMutedBrush" Color="#9BACA1" />
@@ -63,6 +72,7 @@
                     <SolidColorBrush x:Key="DangerBrush" Color="#F09191" />
                     <SolidColorBrush x:Key="WarningSurfaceBrush" Color="#372F22" />
                     <SolidColorBrush x:Key="WarningTextBrush" Color="#E5BD7E" />
+                    <SolidColorBrush x:Key="DangerSurfaceBrush" Color="#3C292B" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

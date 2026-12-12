@@ -10,3 +10,6 @@
 **/appsettings.Development.json
 **/App_Data/evidence/
 artifacts/
+# Local course materials and original recording. Public submission files live in docs and Releases.
+/Final project guide and instructions/
+/docs/demonstraton video.mp4

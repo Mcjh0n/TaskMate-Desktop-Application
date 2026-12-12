@@ -9,6 +9,8 @@ public sealed class TaskMateOptions
     public bool StudentsCanPost { get; init; } = true;
     public string[] InstitutionalEmailDomains { get; init; } = [];
     public Dictionary<string, string> UserTypes { get; init; } = [];
+    public string[] StudentPrograms { get; init; } = [];
+    public Dictionary<string, string> FacultyDepartments { get; init; } = [];
     public Dictionary<string, string> Categories { get; init; } = [];
     public Dictionary<string, string> WorkModes { get; init; } = [];
     public Dictionary<string, string> WorkTypes { get; init; } = [];

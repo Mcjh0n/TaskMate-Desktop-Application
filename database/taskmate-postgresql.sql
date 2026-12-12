@@ -1103,3 +1103,54 @@ BEGIN
 END $EF$;
 COMMIT;
 
+
+START TRANSACTION;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212034423_TaskModerationHistory') THEN
+    ALTER TABLE "Tasks" ADD "SubmissionRevision" integer NOT NULL DEFAULT 1;
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212034423_TaskModerationHistory') THEN
+    CREATE TABLE "TaskReviewDecisions" (
+        "Id" uuid NOT NULL,
+        "TaskId" uuid NOT NULL,
+        "ReviewerId" uuid NOT NULL,
+        "SubmissionRevision" integer NOT NULL,
+        "Decision" character varying(32) NOT NULL,
+        "ReviewedAt" timestamp with time zone NOT NULL,
+        "Note" character varying(2000),
+        CONSTRAINT "PK_TaskReviewDecisions" PRIMARY KEY ("Id"),
+        CONSTRAINT "FK_TaskReviewDecisions_AspNetUsers_ReviewerId" FOREIGN KEY ("ReviewerId") REFERENCES "AspNetUsers" ("Id") ON DELETE RESTRICT,
+        CONSTRAINT "FK_TaskReviewDecisions_Tasks_TaskId" FOREIGN KEY ("TaskId") REFERENCES "Tasks" ("Id") ON DELETE RESTRICT
+    );
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212034423_TaskModerationHistory') THEN
+    CREATE INDEX "IX_TaskReviewDecisions_ReviewerId" ON "TaskReviewDecisions" ("ReviewerId");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212034423_TaskModerationHistory') THEN
+    CREATE UNIQUE INDEX "IX_TaskReviewDecisions_TaskId_SubmissionRevision" ON "TaskReviewDecisions" ("TaskId", "SubmissionRevision");
+    END IF;
+END $EF$;
+
+DO $EF$
+BEGIN
+    IF NOT EXISTS(SELECT 1 FROM "__EFMigrationsHistory" WHERE "MigrationId" = '20261212034423_TaskModerationHistory') THEN
+    INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+    VALUES ('20261212034423_TaskModerationHistory', '10.0.16');
+    END IF;
+END $EF$;
+COMMIT;
+

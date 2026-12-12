@@ -91,10 +91,7 @@ public static class MessageEndpoints
         if (!CanUseMessages(user)) return Results.Forbid();
         var conversation = await ParticipantConversationAsync(conversationId, user!.Id, db, cancellationToken);
         if (conversation is null) return Results.NotFound();
-        var updates = await MessageQuery(conversationId, db)
-            .Where(message => after == null || message.CreatedAt > after.Value)
-            .OrderBy(message => message.CreatedAt)
-            .ToArrayAsync(cancellationToken);
+        var updates = await MessageQuery(conversationId, db, after).ToArrayAsync(cancellationToken);
         if (updates.Length > 0)
             await MarkReadAsync(conversationId, user.Id, updates[^1].CreatedAt, db, cancellationToken);
         return Results.Ok(updates);
@@ -216,20 +213,28 @@ public static class MessageEndpoints
             .Select(item => item.Title).SingleAsync(cancellationToken);
         var otherName = await db.Users.Where(item => item.Id == otherId)
             .Select(item => item.Name).SingleAsync(cancellationToken);
+        var messages = await MessageQuery(conversation.Id, db).ToArrayAsync(cancellationToken);
         var summary = new ConversationSummaryResponse(
             conversation.Id, conversation.TaskId, conversation.ApplicationId, taskTitle,
             otherName, conversation.ClosedAt is not null, conversation.CreatedAt,
-            await db.ConversationMessages.Where(item => item.ConversationId == conversation.Id)
-                .Select(item => (DateTimeOffset?)item.CreatedAt).MaxAsync(cancellationToken),
+            messages.LastOrDefault()?.CreatedAt,
             0);
-        var messages = await MessageQuery(conversation.Id, db)
-            .OrderBy(item => item.CreatedAt).ToArrayAsync(cancellationToken);
         return new ConversationResponse(summary, messages);
     }
 
-    private static IQueryable<ConversationMessageResponse> MessageQuery(Guid conversationId, TaskMateDbContext db) =>
-        from message in db.ConversationMessages
-        join sender in db.Users on message.SenderId equals sender.Id
-        where message.ConversationId == conversationId
-        select new ConversationMessageResponse(message.Id, sender.Id, sender.Name, message.Body, message.CreatedAt);
+    private static IQueryable<ConversationMessageResponse> MessageQuery(
+        Guid conversationId, TaskMateDbContext db, DateTimeOffset? after = null)
+    {
+        var messages = db.ConversationMessages.Where(message => message.ConversationId == conversationId);
+        if (after is { } timestamp)
+        {
+            var utcTimestamp = timestamp.ToUniversalTime();
+            messages = messages.Where(message => message.CreatedAt > utcTimestamp);
+        }
+
+        return from message in messages
+               join sender in db.Users on message.SenderId equals sender.Id
+               orderby message.CreatedAt, message.Id
+               select new ConversationMessageResponse(message.Id, sender.Id, sender.Name, message.Body, message.CreatedAt);
+    }
 }

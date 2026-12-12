@@ -1,0 +1,255 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="TaskMate.Desktop.Views.RegistrationView"
+             x:CompileBindings="False">
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer x:Name="RegistrationScroll" VerticalScrollBarVisibility="Auto" Padding="30,26,30,10">
+            <StackPanel Spacing="14" MaxWidth="480">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="Create your account" FontSize="25" FontWeight="Bold" />
+                    <TextBlock Text="Set up your TaskMate account in a few quick steps." Classes="task-secondary" />
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{Binding RegistrationProgressText}" Classes="eyebrow" />
+                        <TextBlock Grid.Column="1" Text="{Binding RegistrationStageLabel}" Classes="eyebrow" />
+                    </Grid>
+                    <ProgressBar Value="{Binding RegistrationProgress}" Minimum="0" Maximum="100" Height="6"
+                                 Foreground="{DynamicResource AccentBrush}" AutomationProperties.Name="{Binding RegistrationProgressText}" />
+                </StackPanel>
+                <Border Classes="registration-note" Background="{DynamicResource DangerSurfaceBrush}"
+                        IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}" />
+                </Border>
+
+                <StackPanel IsVisible="{Binding IsRegistrationRoleStep}" Spacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="How will you use TaskMate?" Classes="form-heading" />
+                        <TextBlock Text="Choose the role that fits you." Classes="task-secondary" />
+                    </StackPanel>
+                    <ListBox Classes="registration-roles" ItemsSource="{Binding RegistrationRoles}" SelectedItem="{Binding SelectedRegistrationRole, Mode=TwoWay}"
+                             AutomationProperties.Name="Choose your role">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="role-card">
+                                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="18,*,Auto" ColumnSpacing="8" RowSpacing="5">
+                                        <Border Classes="role-marker" VerticalAlignment="Top" Margin="0,2,0,0">
+                                            <TextBlock Text="✓" Classes="role-check" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        <Border Grid.Column="2" Classes="task-chip gold" VerticalAlignment="Top">
+                                            <TextBlock Text="{Binding Badge}" />
+                                        </Border>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Description}" Classes="task-secondary" FontSize="12" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Border Classes="registration-note">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="How verification works" FontWeight="SemiBold" />
+                            <TextBlock Text="1. Confirm your email with the 6-digit code sent to your inbox." Classes="task-secondary" FontSize="12" />
+                            <TextBlock Text="{Binding RegistrationVerificationHint, StringFormat='2. {0}'}" Classes="task-secondary" FontSize="12" />
+                            <TextBlock Text="TaskMate does not ask for ID photos or identity document uploads." Classes="task-secondary" FontSize="12" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding IsRegistrationBasicsStep}" Spacing="12">
+                    <TextBlock Text="Representative’s name" FontWeight="SemiBold" IsVisible="{Binding IsOrganizationRegistration}" />
+                    <StackPanel Spacing="5">
+                        <Grid ColumnDefinitions="*,58,*" ColumnSpacing="8">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="First name" FontWeight="SemiBold" />
+                                <TextBox Text="{Binding RegistrationFirstName}" PlaceholderText="First name" MaxLength="100" AutomationProperties.Name="First name" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="M.I." FontWeight="SemiBold" />
+                                <TextBox Text="{Binding RegistrationMiddleInitial}" PlaceholderText="Opt." MaxLength="5" AutomationProperties.Name="Middle initial (optional)" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4">
+                                <TextBlock Text="Last name" FontWeight="SemiBold" />
+                                <TextBox Text="{Binding RegistrationLastName}" PlaceholderText="Last name" MaxLength="100" AutomationProperties.Name="Last name" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Use your real name. Multiple names and suffixes like Jr. are supported. M.I. is optional." Classes="task-secondary" FontSize="11" />
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="Email address" FontWeight="SemiBold" />
+                        <TextBox Text="{Binding RegistrationEmail}" PlaceholderText="Email address" MaxLength="255" AutomationProperties.Name="Email address" />
+                        <Border Classes="registration-note" Classes.campus="{Binding ShowCampusEmailNotice}">
+                            <TextBlock Text="{Binding RegistrationEmailHint}" Classes="task-secondary" FontSize="12" />
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="Password" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox Text="{Binding RegistrationPassword}" PlaceholderText="Password" PasswordChar="●"
+                                     RevealPassword="{Binding RevealRegistrationPassword}" AutomationProperties.Name="Password" />
+                            <ToggleButton Grid.Column="1" Classes="password-visibility" IsChecked="{Binding RevealRegistrationPassword, Mode=TwoWay}"
+                                          AutomationProperties.Name="Show password" ToolTip.Tip="Show or hide password">
+                                <TextBlock Text="&#xE890;" Classes="toolbar-icon" />
+                            </ToggleButton>
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Spacing="5">
+                        <TextBlock Text="Confirm password" FontWeight="SemiBold" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox Text="{Binding RegistrationPasswordConfirmation}" PlaceholderText="Confirm password" PasswordChar="●"
+                                     RevealPassword="{Binding RevealRegistrationConfirmation}" AutomationProperties.Name="Confirm password" />
+                            <ToggleButton Grid.Column="1" Classes="password-visibility" IsChecked="{Binding RevealRegistrationConfirmation, Mode=TwoWay}"
+                                          AutomationProperties.Name="Show password confirmation" ToolTip.Tip="Show or hide password confirmation">
+                                <TextBlock Text="&#xE890;" Classes="toolbar-icon" />
+                            </ToggleButton>
+                        </Grid>
+                    </StackPanel>
+                    <Border Classes="registration-note" Classes.campus="{Binding RegistrationPasswordReady}">
+                        <StackPanel Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="Password requirements" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock Grid.Column="1" Text="All requirements met" Classes="eyebrow" IsVisible="{Binding RegistrationPasswordReady}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding RegistrationPasswordChecks}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="2" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ColumnDefinitions="16,*" ColumnSpacing="5" Margin="0,2">
+                                            <TextBlock Text="{Binding Marker}" Classes="password-check" Classes.met="{Binding IsMet}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="password-check" Classes.met="{Binding IsMet}" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Avoid common or previously leaked passwords." Classes="task-secondary" FontSize="11" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Verification helps confirm someone’s identity. It cannot guarantee their future behavior or a task’s safety."
+                               Classes="task-secondary" FontSize="12" />
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding IsRegistrationDetailsStep}" Spacing="12">
+                    <StackPanel IsVisible="{Binding !IsOrganizationRegistration}" Spacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{Binding RegistrationIdLabel}" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding RegistrationIdNumber}" PlaceholderText="{Binding RegistrationIdLabel}" MaxLength="255"
+                                     AutomationProperties.Name="{Binding RegistrationIdLabel}" />
+                            <TextBlock Text="Text only. Your ID number is visible only to you and administrators." Classes="task-secondary" FontSize="12" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="{Binding RegistrationAffiliationLabel}" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding RegistrationAffiliations}" SelectedItem="{Binding SelectedRegistrationAffiliation, Mode=TwoWay}"
+                                      PlaceholderText="{Binding RegistrationAffiliationHint}" AutomationProperties.Name="{Binding RegistrationAffiliationLabel}"
+                                      HorizontalAlignment="Stretch" MaxDropDownHeight="280">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" /></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBox Text="{Binding CustomRegistrationAffiliation}" PlaceholderText="{Binding RegistrationAffiliationLabel}"
+                                     AutomationProperties.Name="Custom affiliation" IsVisible="{Binding IsOtherRegistrationAffiliation}" MaxLength="255" />
+                            <TextBlock Text="Your campus affiliation may appear on your profile." Classes="task-secondary" FontSize="12" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding IsOrganizationRegistration}" Spacing="12">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Organization name" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding RegistrationOrganization}" PlaceholderText="Organization name" MaxLength="255" AutomationProperties.Name="Organization name" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="Representative position" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding RegistrationPosition}" PlaceholderText="Representative position" MaxLength="255" AutomationProperties.Name="Representative position" />
+                        </StackPanel>
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="About the organization and why it posts tasks" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBox Text="{Binding RegistrationSupportingInfo}" PlaceholderText="Briefly describe your organization and why you want to post tasks."
+                                     AcceptsReturn="True" MinHeight="90" TextWrapping="Wrap" MaxLength="1000" AutomationProperties.Name="Supporting description" />
+                            <TextBlock Text="For administrator review only." Classes="task-secondary" FontSize="12" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="30,12,30,10">
+            <StackPanel MaxWidth="480" Spacing="6">
+                <DockPanel LastChildFill="True">
+                    <Button DockPanel.Dock="Left" Content="Back" Command="{Binding GoBackInRegistrationCommand}" Classes="secondary"
+                            IsVisible="{Binding RegistrationCanGoBack}" Margin="0,0,8,0" />
+                    <Button Content="{Binding RegistrationActionLabel}" Command="{Binding ContinueRegistrationCommand}" Classes="primary"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                </DockPanel>
+                <WrapPanel HorizontalAlignment="Center">
+                    <Button Content="Already have an account? Log in" Command="{Binding ShowSignInCommand}" Classes="link" />
+                    <Button Content="Already have a code?" Command="{Binding ShowVerificationCommand}" Classes="link" />
+                </WrapPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+    <UserControl.Styles>
+        <Style Selector="ListBox.registration-roles">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="ListBox.registration-roles ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1,0,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Border.role-card">
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Padding" Value="11" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.role-card">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Border.role-marker">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected Border.role-marker">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="TextBlock.role-check">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="ListBoxItem:selected TextBlock.role-check">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="Border.registration-note">
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceSubtleBrush}" />
+        </Style>
+        <Style Selector="Border.registration-note.campus">
+            <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}" />
+        </Style>
+        <Style Selector="TextBlock.password-check">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.password-check.met">
+            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+        </Style>
+        <Style Selector="ToggleButton.password-visibility">
+            <Setter Property="Width" Value="40" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+</UserControl>

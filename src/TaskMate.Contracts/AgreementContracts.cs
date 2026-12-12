@@ -3,7 +3,7 @@ namespace TaskMate.Contracts;
 public sealed record AgreementVersionRequest(
     Guid? BasedOnVersionId,
     string Deliverables,
-    string Terms,
+    string? Terms,
     decimal FinalAmount,
     DateOnly? StartDate,
     DateOnly DueDate,
@@ -27,7 +27,11 @@ public sealed record AgreementVersionResponse(
     string PaymentArrangement,
     string? Comment,
     DateTimeOffset CreatedAt,
-    Guid[] ConfirmedBy);
+    Guid[] ConfirmedBy)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HasAdditionalTerms => !string.IsNullOrWhiteSpace(Terms) && Terms != Deliverables;
+}
 
 public sealed record AgreementResponse(
     Guid Id,
@@ -45,8 +49,33 @@ public sealed record AgreementResponse(
     Guid? CurrentVersionId,
     AgreementVersionResponse[] Versions,
     TaskCompletionResponse? Completion,
-    PaymentEventResponse[] PaymentEvents);
+    PaymentEventResponse[] PaymentEvents)
+{
+    public AgreementDraftResponse? InitialDraft { get; init; }
+    public bool AcceptsOptionalTerms { get; init; }
+}
 
+public sealed record AgreementDraftResponse(
+    string Deliverables,
+    string? Terms,
+    decimal? FinalAmount,
+    DateOnly? DueDate,
+    string? PaymentArrangement)
+{
+    public static AgreementDraftResponse FromPosting(
+        string description, string? deliverables, string? activities, decimal? amount,
+        DateOnly? deadline, string? paymentTiming, string? paymentNote)
+    {
+        var work = string.IsNullOrWhiteSpace(deliverables) ? description : deliverables;
+        var terms = string.Equals(activities, work, StringComparison.Ordinal) ? null : activities;
+        var paymentParts = new[] { paymentTiming, paymentNote }
+            .Where(part => !string.IsNullOrWhiteSpace(part))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var payment = string.Join('\n', paymentParts);
+        return new AgreementDraftResponse(work, terms, amount, deadline,
+            string.IsNullOrWhiteSpace(payment) ? null : payment);
+    }
+}
 
 
 public sealed record TaskCompletionResponse(DateTimeOffset? DeliveredAt, string? DeliveredNote, DateTimeOffset? CompletedAt, string? CompletionNote);

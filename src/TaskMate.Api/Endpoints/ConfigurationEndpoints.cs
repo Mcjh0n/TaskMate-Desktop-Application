@@ -34,7 +34,12 @@ public static class ConfigurationEndpoints
                 ToOptions(options.Reports.Outcomes),
                 options.Reports.EvidenceExtensions,
                 Math.Clamp(options.Reports.EvidenceMaxFiles, 1, 20),
-                Math.Clamp(options.Reports.EvidenceMaxBytes, 1024, 50_000_000)));
+                Math.Clamp(options.Reports.EvidenceMaxBytes, 1024, 50_000_000))
+            {
+                FacultyDepartments = ToOptions(options.FacultyDepartments),
+                StudentPrograms = options.StudentPrograms.Select(program => new TaskMateOption(program, program)).ToArray(),
+                InstitutionalEmailDomains = options.InstitutionalEmailDomains,
+            });
         }).AllowAnonymous();
 
         return endpoints;

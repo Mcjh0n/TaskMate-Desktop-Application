@@ -15,6 +15,7 @@ public sealed class TaskMateDbContext(
     public DbSet<ApiSession> ApiSessions => Set<ApiSession>();
     public DbSet<EmailVerificationCode> EmailVerificationCodes => Set<EmailVerificationCode>();
     public DbSet<TaskPosting> Tasks => Set<TaskPosting>();
+    public DbSet<TaskReviewDecision> TaskReviewDecisions => Set<TaskReviewDecision>();
     public DbSet<TaskMateApplication> TaskApplications => Set<TaskMateApplication>();
     public DbSet<TaskMateAgreement> Agreements => Set<TaskMateAgreement>();
     public DbSet<AgreementVersion> AgreementVersions => Set<AgreementVersion>();
@@ -98,10 +99,21 @@ public sealed class TaskMateDbContext(
             entity.Property(task => task.ScheduleDays).HasColumnType("text[]");
             entity.Property(task => task.ScheduleNote).HasMaxLength(1000);
             entity.Property(task => task.Status).HasMaxLength(32).IsRequired();
-            entity.Property(task => task.ReviewNote).HasMaxLength(2000);
+            entity.Property(task => task.SubmissionRevision).HasDefaultValue(1).IsConcurrencyToken();
+            entity.Property(task => task.ReviewNote).HasMaxLength(TaskReviewDecision.MaxNoteLength);
             entity.Property(task => task.Budget).HasPrecision(12, 2);
             entity.Property(task => task.EstimatedDurationHours).HasPrecision(6, 1);
             entity.HasOne(task => task.Poster).WithMany().HasForeignKey(task => task.PosterId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<TaskReviewDecision>(entity =>
+        {
+            entity.HasKey(review => review.Id);
+            entity.HasIndex(review => new { review.TaskId, review.SubmissionRevision }).IsUnique();
+            entity.Property(review => review.Decision).HasMaxLength(32).IsRequired();
+            entity.Property(review => review.Note).HasMaxLength(TaskReviewDecision.MaxNoteLength);
+            entity.HasOne<TaskPosting>().WithMany().HasForeignKey(review => review.TaskId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(review => review.Reviewer).WithMany().HasForeignKey(review => review.ReviewerId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<TaskMateApplication>(entity =>

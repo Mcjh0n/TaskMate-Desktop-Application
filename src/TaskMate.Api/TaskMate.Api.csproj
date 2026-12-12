@@ -20,5 +20,9 @@
     <ProjectReference Include="..\TaskMate.Contracts\TaskMate.Contracts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>
 

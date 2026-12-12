@@ -135,6 +135,7 @@ public static class AuthEndpoints
         VerifyEmailRequest request,
         UserManager<TaskMateUser> users,
         EmailVerificationService verification,
+        IOptions<TaskMateOptions> options,
         CancellationToken cancellationToken)
     {
         var user = await users.FindByEmailAsync(request.Email.Trim());
@@ -155,8 +156,19 @@ public static class AuthEndpoints
         }
 
         user.EmailConfirmed = true;
+        var campusStudent = user.AccountType == AccountType.Student && HasInstitutionalDomain(user.Email!, options.Value);
+        if (campusStudent)
+        {
+            user.InstitutionalEmail = user.Email;
+            user.InstitutionalEmailVerifiedAt ??= DateTimeOffset.UtcNow;
+            if (CanAutoVerifyStudent(user, options.Value))
+                user.VerificationStatus = VerificationStatus.Verified;
+        }
         await users.UpdateAsync(user);
-        return Results.Ok(new SendCodeResponse("Email verified. You can now sign in."));
+        var message = campusStudent && user.VerificationStatus == VerificationStatus.Verified
+            ? "Email confirmed. Your CMU student account is verified. You can now sign in."
+            : "Email verified. You can now sign in.";
+        return Results.Ok(new SendCodeResponse(message));
     }
 
     private static async Task<IResult> LoginAsync(
@@ -298,9 +310,7 @@ public static class AuthEndpoints
         }
 
         user.InstitutionalEmailVerifiedAt = DateTimeOffset.UtcNow;
-        if (options.Value.StudentVerification.AutoVerifyInstitutionalEmail
-            && !string.IsNullOrWhiteSpace(user.IdNumber)
-            && !string.IsNullOrWhiteSpace(user.Affiliation))
+        if (CanAutoVerifyStudent(user, options.Value))
         {
             user.VerificationStatus = VerificationStatus.Verified;
         }
@@ -476,6 +486,11 @@ public static class AuthEndpoints
         return domain is not null && options.InstitutionalEmailDomains
             .Any(allowed => string.Equals(domain, allowed.Trim(), StringComparison.OrdinalIgnoreCase));
     }
+
+    private static bool CanAutoVerifyStudent(TaskMateUser user, TaskMateOptions options) =>
+        options.StudentVerification.AutoVerifyInstitutionalEmail
+        && !string.IsNullOrWhiteSpace(user.IdNumber)
+        && !string.IsNullOrWhiteSpace(user.Affiliation);
 
     private static string Clean(string value, int maxLength)
     {

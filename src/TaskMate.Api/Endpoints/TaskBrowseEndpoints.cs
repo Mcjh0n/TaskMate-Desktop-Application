@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -129,10 +130,18 @@ public static class TaskBrowseEndpoints
         if (errors.Count != 0) return Results.ValidationProblem(errors);
         TaskApiHelpers.CopyRequest(task, request);
         task.Status = "pending_review";
+        task.SubmissionRevision++;
         task.ReviewedAt = null;
         task.ReviewedBy = null;
         task.ReviewNote = null;
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Results.Conflict(new { message = "This task has a newer submission. Reload it before making changes." });
+        }
         return Results.Ok(new { task.Id, task.Status });
     }
 
@@ -152,14 +161,17 @@ public static class TaskBrowseEndpoints
     }
 
     private static async Task<IResult> AdminQueueAsync(
-        TaskMateDbContext db, ClaimsPrincipal principal, CancellationToken cancellationToken)
+        bool? reviewed, TaskMateDbContext db, ClaimsPrincipal principal, CancellationToken cancellationToken)
     {
         var admin = await TaskApiHelpers.CurrentUserAsync(principal, db, cancellationToken);
         if (admin is null || !admin.IsAdministrator) return Results.Forbid();
-        var tasks = await db.Tasks.Include(item => item.Poster)
-            .Where(item => item.Status == "pending_review")
-            .OrderBy(item => item.CreatedAt)
-            .Select(item => new { item.Id, item.Title, item.Category, item.CreatedAt, PosterName = item.Poster.Name })
+        var query = reviewed == true
+            ? db.Tasks.Where(item => item.Status != "pending_review" &&
+                (item.ReviewedAt != null || db.TaskReviewDecisions.Any(review => review.TaskId == item.Id)))
+                .OrderByDescending(item => item.ReviewedAt ?? item.CreatedAt)
+            : db.Tasks.Where(item => item.Status == "pending_review").OrderBy(item => item.CreatedAt);
+        var tasks = await query.ThenBy(item => item.Id)
+            .Select(item => new { item.Id, item.Title, item.Category, item.CreatedAt, item.Status, PosterName = item.Poster.Name })
             .ToListAsync(cancellationToken);
         return Results.Ok(tasks);
     }
@@ -171,40 +183,97 @@ public static class TaskBrowseEndpoints
         var admin = await TaskApiHelpers.CurrentUserAsync(principal, db, cancellationToken);
         if (admin is null || !admin.IsAdministrator) return Results.Forbid();
         var task = await db.Tasks.Include(item => item.Poster)
-            .SingleOrDefaultAsync(item => item.Id == taskId && item.Status == "pending_review", cancellationToken);
-        return task is null ? Results.NotFound() : Results.Ok(TaskApiHelpers.ToDetail(task, settings.Value));
+            .SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        if (task is null) return Results.NotFound();
+
+        var history = await db.TaskReviewDecisions.Where(review => review.TaskId == taskId)
+            .OrderByDescending(review => review.SubmissionRevision)
+            .Select(review => new TaskReviewDecisionResponse(
+                review.SubmissionRevision, review.Decision, review.Reviewer.Name, review.ReviewedAt, review.Note))
+            .ToArrayAsync(cancellationToken);
+        return Results.Ok(TaskApiHelpers.ToDetail(task, settings.Value) with
+        {
+            ReviewNote = task.ReviewNote,
+            SubmissionRevision = task.SubmissionRevision,
+            ReviewHistory = history,
+        });
     }
 
     private static async Task<IResult> ReviewAsync(
         Guid taskId, TaskReviewRequest request, TaskMateDbContext db,
-        ClaimsPrincipal principal, TaskMateNotifications notifications, CancellationToken cancellationToken)
+        ClaimsPrincipal principal, TaskMateNotifications notifications, ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken)
     {
         var admin = await TaskApiHelpers.CurrentUserAsync(principal, db, cancellationToken);
         if (admin is null || !admin.IsAdministrator) return Results.Forbid();
-        var task = await db.Tasks.SingleOrDefaultAsync(item => item.Id == taskId, cancellationToken);
+        var task = await db.Tasks.Where(item => item.Id == taskId)
+            .Select(item => new { item.PosterId, item.Status, item.SubmissionRevision })
+            .SingleOrDefaultAsync(cancellationToken);
         if (task is null) return Results.NotFound();
         if (task.Status != "pending_review")
             return Results.Conflict(new { message = "Only a pending task can be reviewed." });
+        if (request.SubmissionRevision is { } revision && revision != task.SubmissionRevision)
+            return Results.Conflict(new { message = "This task was resubmitted. Open the latest submission before reviewing it." });
 
-        var decision = request.Decision.Trim().ToLowerInvariant();
+        var decision = request.Decision?.Trim().ToLowerInvariant();
         if (decision is not ("approve" or "reject" or "request_changes"))
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["decision"] = ["Choose approve, reject, or request_changes."] });
-        if (decision != "approve" && string.IsNullOrWhiteSpace(request.Note))
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (decision != "approve" && note is null)
             return Results.ValidationProblem(new Dictionary<string, string[]> { ["note"] = ["Add a brief reason for this decision."] });
+        if (note?.Length > TaskReviewDecision.MaxNoteLength)
+            return Results.ValidationProblem(new Dictionary<string, string[]> { ["note"] = [$"Keep the reason to {TaskReviewDecision.MaxNoteLength} characters or fewer."] });
 
-        task.Status = decision switch
+        var status = decision switch
         {
             "approve" => "approved",
             "reject" => "rejected",
             _ => "changes_requested",
         };
-        task.ReviewedBy = admin.Id;
-        task.ReviewedAt = DateTimeOffset.UtcNow;
-        task.ReviewNote = request.Note?.Trim();
-        await db.SaveChangesAsync(cancellationToken);
-        await notifications.SendAsync(task.PosterId, "task.reviewed", $"/tasks/{task.Id}",
-            taskId: task.Id, cancellationToken: cancellationToken);
-        return Results.Ok(new { task.Id, task.Status, task.ReviewNote });
+        var reviewedAt = DateTimeOffset.UtcNow;
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+            var updated = await db.Tasks
+                .Where(item => item.Id == taskId && item.Status == "pending_review" && item.SubmissionRevision == task.SubmissionRevision)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(item => item.Status, status)
+                    .SetProperty(item => item.ReviewedBy, admin.Id)
+                    .SetProperty(item => item.ReviewedAt, reviewedAt)
+                    .SetProperty(item => item.ReviewNote, note), cancellationToken);
+            if (updated == 0)
+                return Results.Conflict(new { message = "This task changed while you were reviewing it. Refresh before trying again." });
+
+            db.TaskReviewDecisions.Add(new TaskReviewDecision
+            {
+                Id = Guid.NewGuid(),
+                TaskId = taskId,
+                SubmissionRevision = task.SubmissionRevision,
+                ReviewerId = admin.Id,
+                Decision = decision,
+                ReviewedAt = reviewedAt,
+                Note = note,
+            });
+            await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or DbException)
+        {
+            return Results.Problem("The review could not be confirmed. Refresh the task before trying again.",
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+
+        try
+        {
+            await notifications.SendAsync(task.PosterId, "task.reviewed", $"/tasks/{taskId}",
+                taskId: taskId, cancellationToken: cancellationToken);
+        }
+        catch (Exception exception) when (exception is DbUpdateException or DbException)
+        {
+            loggerFactory.CreateLogger("TaskModeration").LogWarning(
+                "The review was recorded, but the task-reviewed notification could not be saved for task {TaskId}.", taskId);
+        }
+        return Results.Ok(new { Id = taskId, Status = status, ReviewNote = note });
     }
 
     private static async Task<PosterRatingSummaryResponse> PosterRatingSummaryAsync(

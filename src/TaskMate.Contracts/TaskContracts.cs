@@ -27,6 +27,8 @@ public sealed record TaskDetailResponse(
     public PosterRatingSummaryResponse PosterRatingSummary { get; init; } = new(null, 0);
     public string? PayTiming { get; init; }
     public string? ReviewNote { get; init; }
+    public int? SubmissionRevision { get; init; }
+    public TaskReviewDecisionResponse[] ReviewHistory { get; init; } = [];
 }
 
 public sealed record ApplyToTaskRequest(
@@ -39,7 +41,9 @@ public sealed record TaskApplicationResponse(
 public sealed record ClassScheduleBlockRequest(string Day, TimeOnly StartTime, TimeOnly EndTime, string? Label);
 public sealed record SaveClassScheduleRequest(ClassScheduleBlockRequest[] Blocks);
 public sealed record ClassScheduleResponse(string Day, TimeOnly StartTime, TimeOnly EndTime, string? Label);
-public sealed record TaskReviewRequest(string Decision, string? Note = null);
+public sealed record TaskReviewRequest(string Decision, string? Note = null, int? SubmissionRevision = null);
+public sealed record TaskReviewDecisionResponse(
+    int SubmissionRevision, string Decision, string ReviewerName, DateTimeOffset ReviewedAt, string? Note);
 
 public sealed record TaskMateOption(string Key, string Label);
 
@@ -66,6 +70,11 @@ public sealed record TaskMateConfigurationResponse(
     TaskMateOption[] ReportOutcomes,
     string[] ReportEvidenceExtensions,
     int ReportEvidenceMaxFiles,
-    long ReportEvidenceMaxBytes);
+    long ReportEvidenceMaxBytes)
+{
+    public TaskMateOption[] FacultyDepartments { get; init; } = [];
+    public TaskMateOption[] StudentPrograms { get; init; } = [];
+    public string[] InstitutionalEmailDomains { get; init; } = ["cmu.edu.ph"];
+}
 
 public sealed record PosterRatingSummaryResponse(decimal? Average, int Count);

@@ -31,6 +31,7 @@ public sealed class TaskPosting
     public bool ScheduleToBeDiscussed { get; set; }
     public bool? CanHoursChange { get; set; }
     public string Status { get; set; } = "pending_review";
+    public int SubmissionRevision { get; set; } = 1;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ReviewedAt { get; set; }
     public Guid? ReviewedBy { get; set; }

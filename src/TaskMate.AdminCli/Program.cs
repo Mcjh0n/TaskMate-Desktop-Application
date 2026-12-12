@@ -33,7 +33,9 @@ try
         return 0;
     }
 
-    if (string.Equals(command, "seed-demo-accounts", StringComparison.OrdinalIgnoreCase) && args.Length == 1)
+    var pendingFaculty = args.Length == 2 && string.Equals(args[1], "--pending-faculty", StringComparison.OrdinalIgnoreCase);
+    if (string.Equals(command, "seed-demo-accounts", StringComparison.OrdinalIgnoreCase)
+        && (args.Length == 1 || pendingFaculty))
     {
         if (!string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Development", StringComparison.OrdinalIgnoreCase))
         {
@@ -78,7 +80,8 @@ try
                 Id = Guid.NewGuid(), Name = "Demo Faculty Member", UserName = "faculty.demo@example.test",
                 Email = "faculty.demo@example.test", NormalizedUserName = "FACULTY.DEMO@EXAMPLE.TEST",
                 NormalizedEmail = "FACULTY.DEMO@EXAMPLE.TEST", EmailConfirmed = true,
-                AccountType = AccountType.FacultyStaff, VerificationStatus = VerificationStatus.Verified,
+                AccountType = AccountType.FacultyStaff,
+                VerificationStatus = pendingFaculty ? VerificationStatus.Pending : VerificationStatus.Verified,
                 EmployeeId = "DEMO-EMPLOYEE-001", DepartmentUnit = "TaskMate Demo Unit",
                 CreatedAt = now, SecurityStamp = Guid.NewGuid().ToString(), ConcurrencyStamp = Guid.NewGuid().ToString(),
             },
@@ -98,6 +101,7 @@ try
         }
         await db.SaveChangesAsync();
         Console.WriteLine("Created synthetic Student, Faculty/Staff, and Organization test accounts. Use TASKMATE_DEMO_PASSWORD to sign in.");
+        if (pendingFaculty) Console.WriteLine("The synthetic faculty account is awaiting administrator verification.");
         return 0;
     }
 
@@ -182,7 +186,7 @@ static void PrintUsage()
 {
     Console.WriteLine("TaskMate maintenance commands");
     Console.WriteLine("  grant-admin <verified-account-email>");
-    Console.WriteLine("  seed-demo-accounts (Development only; requires TASKMATE_DEMO_PASSWORD)");
+    Console.WriteLine("  seed-demo-accounts [--pending-faculty] (Development only; requires TASKMATE_DEMO_PASSWORD)");
     Console.WriteLine("  seed-demo-admin (Development only; requires TASKMATE_DEMO_PASSWORD)");
     Console.WriteLine("  prune-notifications [retention-days]");
     Console.WriteLine("Notification pruning is manual. Retention days can be set with TaskMate__Notifications__RetentionDays.");
