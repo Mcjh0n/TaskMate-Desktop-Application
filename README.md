@@ -15,7 +15,7 @@ The demo covers administrator verification of a faculty account and administrato
 | Updated ERD | [Moderation ERD](docs/moderation-erd.md) |
 | Acceptance and automated tests | [Verification record](docs/final-verification.md), [domain tests](tests/TaskMate.Domain.Tests), and [PostgreSQL integration tests](tests/TaskMate.Moderation.Tests) |
 | Self-contained Windows x64 build | [TaskMate Desktop 1.4.4 ZIP](https://github.com/Mcjh0n/TaskMate-Desktop-Application/releases/download/v1.4.4/TaskMate-Desktop-1.4.4-win-x64.zip) |
-| Demonstration | [Video recording](https://github.com/Mcjh0n/TaskMate-Desktop-Application/releases/download/v1.4.4/TaskMate-Demonstration.mp4)|
+| Demonstration | [Watch on Google Drive](https://drive.google.com/file/d/1EUmSMdmtfI_jo012ZSFVSEd_R_DHXnd7/view?usp=drive_link) · [Download MP4 from GitHub](https://github.com/Mcjh0n/TaskMate-Desktop-Application/releases/download/v1.4.4/TaskMate-Demonstration.mp4) |
 
 The [v1.4.4 release](https://github.com/Mcjh0n/TaskMate-Desktop-Application/releases/tag/v1.4.4) includes the Windows package and the video. The package also contains the setup instructions and xUnit result files.
 
